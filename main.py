@@ -6,7 +6,7 @@ import re
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
 MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
 
 
