@@ -1,5 +1,6 @@
 """Lightweight, explainable concept matching for Danya GPT Lite."""
 import re
+from difflib import SequenceMatcher
 
 _STOP_WORDS = {
     "что", "такое", "это", "как", "почему", "зачем", "когда", "где",
@@ -17,12 +18,13 @@ _SUFFIXES = (
 
 
 def tokenize(text):
-    """Return normalized informative words; deliberately uses no external NLP packages."""
+    """Return normalized informative words without external NLP packages."""
     tokens = re.findall(r"[a-zа-яё0-9]+", str(text).lower())
     result = set()
-    for token in tokens:
-        if token in _STOP_WORDS or len(token) < 2:
+    for original in tokens:
+        if original in _STOP_WORDS or len(original) < 2:
             continue
+        token = original
         for suffix in _SUFFIXES:
             if len(token) - len(suffix) >= 3 and token.endswith(suffix):
                 token = token[:-len(suffix)]
@@ -31,32 +33,52 @@ def tokenize(text):
     return result
 
 
+def _similar_token_score(query_tokens, term_tokens):
+    """Give a small bonus for a likely typo; ignore short words to avoid false matches."""
+    best = 0
+    for query_word in query_tokens:
+        if len(query_word) < 5:
+            continue
+        for term_word in term_tokens:
+            if len(term_word) < 5 or query_word == term_word:
+                continue
+            ratio = SequenceMatcher(None, query_word, term_word).ratio()
+            if ratio >= 0.84:
+                best = max(best, round(ratio * 4))
+    return best
+
+
 def find_best_concept(question, knowledge, min_score=3):
     """Return (term, definition, score), or None when no useful match exists."""
     query = tokenize(question)
     if not query or not knowledge:
         return None
 
+    normalized_question = " ".join(
+        re.findall(r"[a-zа-яё0-9]+", str(question).lower())
+    )
     best = None
+
     for term, definition in knowledge.items():
         term_text = str(term).strip()
         definition_text = str(definition).strip()
         term_tokens = tokenize(term_text)
         definition_tokens = tokenize(definition_text)
+
         overlap = query & term_tokens
         context_overlap = query & definition_tokens
+        score = len(overlap) * 6
+        score += min(2, len(context_overlap))
+        score += _similar_token_score(query - term_tokens, term_tokens)
 
-        score = len(overlap) * 5 + min(2, len(context_overlap))
-        normalized_question = " ".join(re.findall(r"[a-zа-яё0-9]+", question.lower()))
-        normalized_term = " ".join(re.findall(r"[a-zа-яё0-9]+", term_text.lower()))
+        normalized_term = " ".join(
+            re.findall(r"[a-zа-яё0-9]+", term_text.lower())
+        )
         if normalized_term and normalized_term in normalized_question:
-            score += 8
-        if overlap and query.issubset(term_tokens | definition_tokens):
-            score += 2
+            score += 10
 
-        candidate = (term_text, definition_text, score)
-        if best is None or candidate[2] > best[2]:
-            best = candidate
+        if best is None or score > best[2]:
+            best = (term_text, definition_text, score)
 
     if best is None or best[2] < min_score:
         return None
