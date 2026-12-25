@@ -24,6 +24,14 @@ class BrainTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result[0], "Гравитация")
 
+    def test_tolerates_a_small_typo(self):
+        result = find_best_concept("Что такое фотосинтезз?", self.knowledge)
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0], "Фотосинтез")
+
+    def test_does_not_match_unrelated_short_words(self):
+        self.assertIsNone(find_best_concept("Что такое кот?", self.knowledge))
+
     def test_unknown_question_returns_none(self):
         self.assertIsNone(find_best_concept("Как приготовить суп?", self.knowledge))
 
