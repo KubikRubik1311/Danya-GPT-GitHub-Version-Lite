@@ -48,6 +48,21 @@ function smallTalkReply(message){
 }
 document.getElementById("form").addEventListener("submit",e=>{e.preventDefault();const input=document.getElementById("question"),q=input.value.trim();if(!q)return;addMessage(q,"user");input.value="";const greeting=smallTalkReply(q);if(greeting){addMessage(greeting,"bot");return}if(!Object.keys(knowledge).length){addMessage("База знаний пока не загружена. Попробуй обновить страницу чуть позже.","bot");return}const match=bestMatch(q);if(match)addMessage(match.term+"\n\n"+match.definition,"bot");else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине.","bot")});
 loadKnowledge();
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("PWA недоступна:",err)));}
+if("serviceWorker" in navigator){
+  window.addEventListener("load",async()=>{
+    try{
+      const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+      await registration.update();
+      registration.addEventListener("updatefound",()=>{
+        const worker=registration.installing;
+        if(worker)worker.addEventListener("statechange",()=>{
+          if(worker.state==="installed"&&navigator.serviceWorker.controller){
+            console.info("Danya GPT: обновление приложения установлено.");
+          }
+        });
+      });
+    }catch(err){console.warn("PWA недоступна:",err);}
+  });
+}
 let installPrompt;const installButton=document.getElementById("install-app");window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;installButton.hidden=false;});installButton.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installButton.hidden=true;});window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 </script></body></html>
