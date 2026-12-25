@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "language": "ru",
+  "format": "plain_text_word_dash_definition",
+  "separator": " - ",
+  "files": [
+    {
+      "path": "knowledge/concepts_001.txt",
+      "concepts": 123,
+      "group": "general_science_and_foundations"
+    },
+    {
+      "path": "knowledge/concepts_002.txt",
+      "concepts": 108,
+      "group": "general_science_and_foundations"
+    },
+    {
+      "path": "knowledge/concepts_003.txt",
+      "concepts": 106,
+      "group": "general_science_and_foundations"
+    },
+    {
+      "path": "knowledge/concepts_004.txt",
+      "concepts": 61,
+      "group": "general_science_and_foundations"
+    },
+    {
+      "path": "knowledge/concepts_005.txt",
+      "concepts": 99,
+      "group": "biology_and_ecology"
+    },
+    {
+      "path": "knowledge/concepts_006.txt",
+      "concepts": 93,
+      "group": "mathematics_physics_chemistry_geography_astronomy_language"
+    }
+  ],
+  "published_concepts": 590,
+  "target_concepts": 3000
+}
