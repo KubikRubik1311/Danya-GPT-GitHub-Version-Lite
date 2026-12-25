@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101522">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta name="description" content="Danya GPT: GitHub Version Lite — лёгкая самостоятельная версия ИИ-помощника.">
   <title>Danya GPT — GitHub Version Lite</title>
   <style>
@@ -25,7 +30,7 @@
   <main class="wrap">
     <section class="hero"><div class="eyebrow">Лёгкая самостоятельная версия</div><h1>Знакомься с <span>Danya GPT</span></h1>
       <p class="lead">Danya GPT: GitHub Version Lite — отдельная лёгкая программа-помощник с собственной архитектурой и общей базой знаний, которая развивается вместе с проектом.</p>
-      <div class="actions"><a class="btn primary" href="online.html">Опробовать ИИ</a><a class="btn" href="https://github.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite">Открыть репозиторий</a><a class="btn" href="tutorial.html">Как установить и запустить</a><a class="btn" href="https://github.com/KubikRubik1311/Danya-Knowledge">База знаний</a></div>
+      <div class="actions"><a class="btn primary" href="online.html">Опробовать ИИ</a><button class="btn" id="install-app" type="button" hidden>Установить на телефон</button><a class="btn" href="https://github.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite">Открыть репозиторий</a><a class="btn" href="tutorial.html">Как установить и запустить</a><a class="btn" href="https://github.com/KubikRubik1311/Danya-Knowledge">База знаний</a></div>
     </section>
     <section class="section"><h2>Что умеет Lite</h2><div class="grid">
       <article class="card"><h3>База знаний</h3><p>Загружает общие понятия из отдельного открытого GitHub-репозитория.</p></article>
@@ -36,4 +41,8 @@
     <section class="section"><h2>Отдельная версия Danya GPT</h2><div class="about"><strong>Важно:</strong> GitHub Version Lite — самостоятельная облегчённая версия. Она отличается от основной Danya GPT, которая встроена в Danya Hub вместе с другими модулями. Возможности Lite будут развиваться отдельно.</div></section>
   </main>
   <footer><div class="wrap">Danya GPT: GitHub Version Lite · Версия 0.2.1 · <a href="mailto:Danyahubsupport@gmail.com">Поддержка: Danyahubsupport@gmail.com</a></div></footer>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("PWA недоступна:",err)));}
+let installPrompt;const installButton=document.getElementById("install-app");window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;installButton.hidden=false;});installButton.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installButton.hidden=true;});window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
+</script>
 </body></html>
