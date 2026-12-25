@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Danya GPT — GitHub Version Lite",
+  "short_name": "Danya GPT",
+  "description": "Мобильная версия Danya GPT Lite — поиск по общей базе знаний.",
+  "lang": "ru",
+  "start_url": "./online.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#101522",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
