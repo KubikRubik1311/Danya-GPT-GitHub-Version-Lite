@@ -4,8 +4,9 @@ from pathlib import Path
 from datetime import datetime
 import re
 from knowledge_loader import load_knowledge, update_knowledge
+from brain import find_best_concept
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
 
 
@@ -128,24 +129,15 @@ class DanyaGPT:
             return None
         if not self.knowledge:
             return "Моя база знаний пока пустая. Подключись к интернету и нажми «Обновить базу знаний»."
-        query = words(text)
-        if not query:
-            return "Напиши вопрос словами, и я попробую найти ответ."
-        best_term, best_score = None, 0
-        for term, definition in self.knowledge.items():
-            term_words = words(term)
-            score = len(query & term_words) * 4
-            definition_words = words(definition)
-            score += min(3, len(query & definition_words))
-            if term.lower() in low:
-                score += 5
-            if score > best_score:
-                best_term, best_score = term, score
-        if best_term and best_score >= 4:
-            return f"{best_term}\n{self.knowledge[best_term]}"
-        return ("Я пока не нашёл подходящее понятие в своей базе. "
-                "Попробуй сформулировать вопрос короче или спросить «что такое [термин]». "
-                "Мои знания ограничены загруженной базой.")
+        match = find_best_concept(text, self.knowledge)
+        if match:
+            term, definition, score = match
+            return f"{term}\n{definition}"
+        return (
+            "Я пока не нашёл подходящее понятие в своей базе. "
+            "Попробуй спросить «что такое [термин]» или использовать более точные слова. "
+            "Мои знания ограничены загруженной базой."
+        )
 
     def send(self):
         message = self.entry.get().strip()
