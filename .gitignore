@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+personal_memory.txt
+knowledge_cache/
+.venv/
+venv/
+.env
