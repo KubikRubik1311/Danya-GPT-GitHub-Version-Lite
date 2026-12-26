@@ -19,5 +19,5 @@ class DanyaBrowserModel{
  sample(logits,history,{temperature=.85,topK=40,topP=.9,repetitionPenalty=1.12}={}){const a=logits.map(x=>x/temperature);if(repetitionPenalty>1)for(const id of new Set(history.slice(-64)))if(id<a.length)a[id]=a[id]<0?a[id]*repetitionPenalty:a[id]/repetitionPenalty;let order=a.map((v,i)=>i).sort((x,y)=>a[y]-a[x]);if(topK>0)order=order.slice(0,topK);const max=a[order[0]],exps=order.map(i=>Math.exp(a[i]-max)),sum=exps.reduce((x,y)=>x+y,0);let keep=[],cum=0;for(let j=0;j<order.length;j++){keep.push([order[j],exps[j]/sum]);cum+=exps[j]/sum;if(cum>=topP&&keep.length>0)break}const total=keep.reduce((s,x)=>s+x[1],0);let r=Math.random()*total;for(const [id,p] of keep){r-=p;if(r<=0)return id}return keep[keep.length-1][0]}
  generate(prompt,{maxNewTokens=80,...opts}={}){const context=this.encode(prompt);if(!context.length)context.push(32);const output=[];for(let i=0;i<maxNewTokens;i++){const next=this.sample(this.forward(context),context,opts);output.push(next);context.push(next);if(context.length>this.cfg.block_size)context.shift();if(output.length>8&&[10,13].includes(next))break}return this.decode(output)}
 }
-window.DanyaBrowserModel=DanyaBrowserModel;
+const root=typeof window!=="undefined"?window:globalThis;root.DanyaBrowserModel=DanyaBrowserModel;
 })();
