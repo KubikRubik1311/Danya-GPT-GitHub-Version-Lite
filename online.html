@@ -39,6 +39,8 @@ function persistChat(){try{localStorage.setItem(CHAT_KEY,JSON.stringify(savedCha
 function rememberNote(note){const clean=String(note||"").trim();if(!clean)return "Напиши, что именно нужно запомнить.";if(personalMemory.some(x=>x.toLowerCase()===clean.toLowerCase()))return "Это уже есть в моей памяти.";personalMemory.push(clean);if(!persistMemory()){personalMemory.pop();return "Не получилось сохранить память в браузере. Возможно, хранилище переполнено или отключено."}return "Запомнил. Эта заметка сохранена на этом устройстве."}
 function forgetNote(fragment){const q=String(fragment||"").trim().toLowerCase();if(!q)return "Напиши, что именно забыть: «забудь: текст».";const before=personalMemory.length;personalMemory=personalMemory.filter(x=>!x.toLowerCase().includes(q));persistMemory();return before===personalMemory.length?"Не нашёл такую заметку.":"Удалил "+(before-personalMemory.length)+" заметок из памяти этого устройства."}
 function memoryReply(){if(!personalMemory.length)return "Пока личная память пустая. Можешь написать «запомни: ...».";return "Вот что я храню на этом устройстве:\\n"+personalMemory.map((x,i)=>(i+1)+". "+x).join("\\n")}
+function bestMemoryMatch(question){const q=tokens(question);if(!q.size||!personalMemory.length)return null;let best=null;for(const note of personalMemory){const noteTokens=tokens(note);let score=0;for(const word of q)if(noteTokens.has(word))score++;if(score>0&&(!best||score>best.score))best={note,score}}return best&&best.score>=1?best.note:null}
+
 function restoreChat(){if(!savedChat.length)return;const box=document.getElementById("messages");box.replaceChildren();for(const item of savedChat.slice(-MAX_CHAT_MESSAGES)){if(item&&typeof item.text==="string"&&(item.kind==="user"||item.kind==="bot")){const el=document.createElement("div");el.className="msg "+item.kind;el.textContent=item.text;box.append(el)}}box.scrollTop=box.scrollHeight}
 
 document.getElementById("status").textContent="Встроенная база загружена: "+Object.keys(knowledge).length+" понятий.";
@@ -87,11 +89,12 @@ if(/^(запомни|сохрани)[: ]/i.test(q)){reply=rememberNote(q.replace
 else if(/^(что ты помнишь|покажи память|мои заметки|моя память)$/i.test(low)){reply=memoryReply()}
 else if(/^(забудь|удали из памяти)[: ]/i.test(q)){reply=forgetNote(q.replace(/^(забудь|удали из памяти)[: ]*/i,""))}
 else if(/^(очисти память|удали всю память)$/i.test(low)){personalMemory=[];persistMemory();reply="Личная память очищена на этом устройстве."}
+else if(/^(очисти чат|удали историю чата)$/i.test(low)){savedChat=[];persistChat();document.getElementById("messages").replaceChildren();reply="История чата очищена."}
 if(reply){addMessage(reply,"bot");return}
 const greeting=smallTalkReply(q);if(greeting){addMessage(greeting,"bot");return}
 if(/^(а\\s*)?(подробнее|почему|зачем|как|где|когда|а ещё|а еще|расскажи больше)\\??$/i.test(low)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\\n\\n"+lastMatch.definition+"\\n\\nМоя база пока содержит краткие определения, поэтому дополнительных подробностей без источника я не буду выдумывать.","bot");return}
 if(!Object.keys(knowledge).length){addMessage("База знаний пока не загружена. Попробуй обновить страницу чуть позже.","bot");return}
-const match=bestMatch(q);if(match){lastMatch=match;addMessage(match.term+"\\n\\n"+match.definition,"bot")}else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине. Можешь также сохранить личную заметку командой «запомни: ...».","bot")
+const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей личной памяти записано:\\n"+remembered,"bot");return}const match=bestMatch(q);if(match){lastMatch=match;addMessage(match.term+"\\n\\n"+match.definition,"bot")}else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине. Можешь также сохранить личную заметку командой «запомни: ...».","bot")
 });
 restoreChat();
 loadKnowledge();
