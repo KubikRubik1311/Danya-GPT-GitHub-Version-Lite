@@ -32,7 +32,7 @@ footer{margin-top:54px;padding:24px 0 35px;border-top:1px solid #ffffff15;color:
 <main class="wrap">
 <section class="hero"><span class="eyebrow">НЕЗАВИСИМЫЙ ПРОЕКТ · LITE</span><h1>Проект <span>Danya GPT Lite</span></h1><p class="lead">Собственный компактный ИИ-помощник: чат, поиск информации и база знаний. Выбирай устройство и запускай свою версию.</p><div class="hero-actions"><a class="btn primary" href="online.html">Открыть чат</a><a class="btn" href="#downloads">Скачать Danya GPT</a></div></section>
 <section class="section" id="downloads"><div class="section-heading"><h2>Скачать Danya GPT Lite</h2><p>Выбери устройство — для каждой платформы своя инструкция.</p></div><div class="cards">
-<article class="card"><div class="symbol">▣</div><h3>Скачать на Android</h3><p>Мобильная веб-версия. Открой приложение в браузере и добавь его на главный экран, чтобы пользоваться почти как обычным приложением.</p><a class="btn primary" href="online.html">Открыть Android-версию</a></article>
+<article class="card"><div class="symbol">▣</div><h3>Скачать на Android</h3><p>Мобильная веб-версия. Открой приложение в браузере и добавь его на главный экран, чтобы пользоваться почти как обычным приложением.</p><button class="btn primary" id="android-install" type="button">Установить на главный экран</button><p id="android-install-help" role="status" aria-live="polite" style="margin:10px 0 0;color:#a3b2c8;font-size:12px"></p></article>
 <article class="card"><div class="symbol">▰</div><h3>Скачать на ПК</h3><p>Полная настольная версия для Windows. Скачай архив проекта, распакуй его и запусти start.bat.</p><a class="btn primary" href="https://github.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite/archive/refs/heads/main.zip">Скачать для Windows (.zip)</a></article>
 <article class="card"><div class="symbol">◉</div><h3>Скачать на iPhone</h3><p>Установка через Safari — без App Store. Добавь веб-приложение Danya GPT Lite на экран «Домой».</p><a class="btn primary" href="iphone.html">Туториал для iPhone</a></article>
 </div></section>
@@ -40,4 +40,31 @@ footer{margin-top:54px;padding:24px 0 35px;border-top:1px solid #ffffff15;color:
 <section class="section"><div class="chat-card"><div><h3>Попробуй Danya GPT Lite</h3><p>Привет! Напиши вопрос — посмотрим, что умеет Lite.</p></div><a class="btn primary" href="online.html">Перейти в чат →</a></div></section>
 </main>
 <footer><div class="wrap">Danya GPT · GitHub Version Lite · Версия сайта обновляется вместе с проектом · <a href="mailto:Danyahubsupport@gmail.com" style="color:#9bc4ff">Поддержка</a></div></footer>
+<script>
+let danyaInstallPrompt = null;
+const androidInstallButton = document.getElementById("android-install");
+const androidInstallHelp = document.getElementById("android-install-help");
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  danyaInstallPrompt = event;
+});
+androidInstallButton.addEventListener("click", async () => {
+  if (!danyaInstallPrompt) {
+    androidInstallHelp.textContent = "Если окно установки не появилось: открой сайт в Chrome, нажми ⋮ и выбери «Установить приложение» или «Добавить на главный экран».";
+    return;
+  }
+  danyaInstallPrompt.prompt();
+  const choice = await danyaInstallPrompt.userChoice;
+  androidInstallHelp.textContent = choice.outcome === "accepted" ? "Установка запущена." : "Установку можно выполнить позже через меню Chrome.";
+  danyaInstallPrompt = null;
+});
+window.addEventListener("appinstalled", () => {
+  androidInstallHelp.textContent = "Danya GPT Lite установлена.";
+  androidInstallButton.disabled = true;
+  androidInstallButton.textContent = "Установлено";
+});
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+</script>
 </body></html>
