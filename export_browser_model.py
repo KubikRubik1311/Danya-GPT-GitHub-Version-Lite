@@ -12,7 +12,7 @@ def main():
     weights={}
     for name,tensor in ckpt["model_state"].items():
         if name.endswith(".attn.mask"): continue
-        raw=tensor.detach().cpu().contiguous().to(torch.float32).numpy().astype("<f4",copy=False).tobytes()
+        raw=bytes(tensor.detach().cpu().contiguous().to(torch.float32).view(torch.uint8).tolist())
         weights[name]={"shape":list(tensor.shape),"data":base64.b64encode(raw).decode("ascii")}
     payload={"format":"danya-browser-transformer-v1","step":int(ckpt.get("step",0)),
              "config":ckpt["config"],"tokenizer":ckpt["tokenizer"],"weights":weights}
