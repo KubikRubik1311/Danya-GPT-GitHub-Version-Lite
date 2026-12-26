@@ -84,6 +84,7 @@ jobs:
           git add browser_model.json
           if ! git diff --cached --quiet; then
             git commit -m "Update trained browser model weights"
+            git pull --rebase origin main
             git push
           fi
 
