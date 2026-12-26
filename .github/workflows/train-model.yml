@@ -22,7 +22,7 @@ on:
       - ".github/run-training-now"
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -73,6 +73,19 @@ jobs:
       - name: Evaluate model
         run: |
           python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/validation.txt --device cpu | tee evaluation.txt
+
+      - name: Export browser model
+        run: python export_browser_model.py --model danya_gpt_core.pt --out browser_model.json
+
+      - name: Publish browser model weights
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add browser_model.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update trained browser model weights"
+            git push
+          fi
 
       - name: Save model checkpoint and evaluation
         uses: actions/upload-artifact@v4
