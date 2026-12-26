@@ -120,7 +120,7 @@ function generateMarkov(seed){
  return result;
 }
 function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind});savedChat=savedChat.slice(-MAX_CHAT_MESSAGES);persistChat()}
-async async function searchWebAnswer(query){
+async function searchWebAnswer(query){
  const clean=String(query||"").trim();
  if(!clean)return null;
  const endpoints=["https://ru.wikipedia.org/w/api.php","https://en.wikipedia.org/w/api.php"];
