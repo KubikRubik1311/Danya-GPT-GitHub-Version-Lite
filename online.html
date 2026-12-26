@@ -294,7 +294,7 @@ async function searchWebAnswer(query){
     const response=await fetch(url,{headers:{"Accept":"application/json"}});
     if(!response.ok)throw Error("Wikipedia HTTP "+response.status);
     const data=await response.json();
-    return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\\s+/g," ").trim().slice(0,1250),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")"})).filter(x=>x.title&&x.extract&&/^https:\\/\\/(ru|en)\\.wikipedia\\.org\\//.test(x.url));
+    return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\\s+/g," ").trim().slice(0,1250),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://"))
    }));
    return found.filter(x=>x.status==="fulfilled").flatMap(x=>x.value);
   },
@@ -303,7 +303,7 @@ async function searchWebAnswer(query){
    const response=await fetch(url,{headers:{"Accept":"application/json"}});
    if(!response.ok)throw Error("Wikidata HTTP "+response.status);
    const data=await response.json();
-   return (data.search||[]).map(item=>({title:String(item.label||"").trim(),extract:String(item.description||"").trim(),url:String(item.concepturi||""),source:"Wikidata"})).filter(x=>x.title&&x.extract&&/^https:\\/\\/www\\.wikidata\\.org\\/entity\\//.test(x.url));
+   return (data.search||[]).map(item=>({title:String(item.label||"").trim(),extract:String(item.description||"").trim(),url:String(item.concepturi||""),source:"Wikidata"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://www.wikidata.org/entity/"))
   },
   async()=>{
    const response=await fetch("https://openlibrary.org/search.json?q="+encodeURIComponent(clean)+"&limit=5",{headers:{"Accept":"application/json"}});
@@ -315,19 +315,19 @@ async function searchWebAnswer(query){
    const response=await fetch("https://api.crossref.org/works?query="+encodeURIComponent(clean)+"&rows=5&select=title,author,published,URL,container-title",{headers:{"Accept":"application/json"}});
    if(!response.ok)throw Error("Crossref HTTP "+response.status);
    const data=await response.json();
-   return (data.message?.items||[]).map(item=>({title:String(item.title?.[0]||"").trim(),extract:[item.author?.slice(0,3).map(a=>[a.given,a.family].filter(Boolean).join(" ")).join(", "),item["container-title"]?.[0],item.published?.["date-parts"]?.[0]?.[0]||""].filter(Boolean).join(" · "),url:String(item.URL||""),source:"Crossref · научные публикации"})).filter(x=>x.title&&/^https:\\/\\//.test(x.url));
+   return (data.message?.items||[]).map(item=>({title:String(item.title?.[0]||"").trim(),extract:[item.author?.slice(0,3).map(a=>[a.given,a.family].filter(Boolean).join(" ")).join(", "),item["container-title"]?.[0],item.published?.["date-parts"]?.[0]?.[0]||""].filter(Boolean).join(" · "),url:String(item.URL||""),source:"Crossref · научные публикации"})).filter(x=>x.title&&x.url.startsWith("https://"))
   },
   async()=>{
    const response=await fetch("https://api.openalex.org/works?search="+encodeURIComponent(clean)+"&per-page=5&select=id,doi,title,publication_year,authorships",{headers:{"Accept":"application/json"}});
    if(!response.ok)throw Error("OpenAlex HTTP "+response.status);
    const data=await response.json();
-   return (data.results||[]).map(item=>({title:String(item.title||"").trim(),extract:[item.publication_year?"Год публикации: "+item.publication_year:"",item.authorships?.slice(0,3).map(a=>a.author?.display_name).filter(Boolean).join(", ")||""].filter(Boolean).join(" · "),url:String(item.doi||item.id||""),source:"OpenAlex · научные публикации"})).filter(x=>x.title&&/^https:\\/\\//.test(x.url));
+   return (data.results||[]).map(item=>({title:String(item.title||"").trim(),extract:[item.publication_year?"Год публикации: "+item.publication_year:"",item.authorships?.slice(0,3).map(a=>a.author?.display_name).filter(Boolean).join(", ")||""].filter(Boolean).join(" · "),url:String(item.doi||item.id||""),source:"OpenAlex · научные публикации"})).filter(x=>x.title&&x.url.startsWith("https://"))
   },
   async()=>{
    const response=await fetch("https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q="+encodeURIComponent(clean)+"&site=stackoverflow&pagesize=5&filter=withbody",{headers:{"Accept":"application/json"}});
    if(!response.ok)throw Error("Stack Exchange HTTP "+response.status);
    const data=await response.json();
-   return (data.items||[]).map(item=>({title:String(item.title||"").replace(/<[^>]*>/g,""),extract:String(item.body||"").replace(/<[^>]*>/g," ").replace(/&quot;/g,'"').replace(/&amp;/g,"&").replace(/\\s+/g," ").trim().slice(0,900),url:String(item.link||""),source:"Stack Overflow / Stack Exchange"})).filter(x=>x.title&&x.extract&&/^https:\\/\\/stackoverflow\\.com\\//.test(x.url));
+   return (data.items||[]).map(item=>({title:String(item.title||"").replace(/<[^>]*>/g,""),extract:String(item.body||"").replace(/<[^>]*>/g," ").replace(/&quot;/g,'"').replace(/&amp;/g,"&").replace(/\\s+/g," ").trim().slice(0,900),url:String(item.link||""),source:"Stack Overflow / Stack Exchange"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://stackoverflow.com/"))
   }
  ];
  const settled=await Promise.allSettled(providers.map(provider=>provider()));
