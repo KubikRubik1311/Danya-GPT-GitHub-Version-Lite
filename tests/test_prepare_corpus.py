@@ -46,6 +46,23 @@ class PrepareCorpusTests(unittest.TestCase):
         self.assertTrue(all(len(names) == 1 for names in owners.values()))
         self.assertEqual(sum(map(len, splits.values())), len(paragraphs))
 
+    def test_limits_repeated_answer_variants(self):
+        paragraphs = [
+            f"Пользователь: Вариант вопроса номер {i}?\nDanya GPT: Один и тот же ответ."
+            for i in range(12)
+        ] + [
+            f"Пользователь: Независимый вопрос номер {i}?\nDanya GPT: Уникальный ответ номер {i}."
+            for i in range(12)
+        ]
+        splits = split_paragraphs(
+            paragraphs, validation_ratio=0.2, test_ratio=0.2,
+            seed=4, max_variants_per_answer=3
+        )
+        kept = [item for group in splits.values() for item in group]
+        repeated = [item for item in kept if "Один и тот же ответ." in item]
+        self.assertEqual(len(repeated), 3)
+        self.assertEqual(len(kept), 15)
+
     def test_reads_and_combines_multiple_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             first = Path(directory) / "first.txt"
