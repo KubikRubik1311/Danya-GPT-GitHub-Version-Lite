@@ -22,7 +22,7 @@ def read_concepts(paths):
             term, definition = line.split(" - ", 1)
             term, definition = term.strip(), definition.strip()
             if term and definition:
-                key = re.sub(r"\\s+", " ", term).casefold()
+                key = re.sub(r"\s+", " ", term).casefold()
                 concepts.setdefault(key, (term, definition, str(path), line_number))
     return list(concepts.values())
 
@@ -32,7 +32,7 @@ def build_dialogues(concepts):
     for term, definition, _, _ in concepts:
         for template in QUESTION_TEMPLATES:
             paragraphs.append(
-                f"Пользователь: {template.format(term=term)}\\nDanya GPT: {definition}"
+                f"Пользователь: {template.format(term=term)}\nDanya GPT: {definition}"
             )
     return paragraphs
 
@@ -52,7 +52,7 @@ def main():
     paragraphs = build_dialogues(concepts)
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\\n\\n".join(paragraphs) + "\\n", encoding="utf-8")
+    output.write_text("\n\n".join(paragraphs) + "\n", encoding="utf-8")
     print(f"Файлов базы: {len(files)}")
     print(f"Уникальных понятий: {len(concepts)}")
     print(f"Диалоговых примеров: {len(paragraphs)}")
