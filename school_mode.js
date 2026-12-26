@@ -11,7 +11,7 @@
     return math||(task&&subject);
   }
   class SchoolTutor{
-    constructor(){this.pending=false;this.active=false;}
+    constructor(startActive=false){this.pending=false;this.active=Boolean(startActive);}
     handle(message){
       const q=String(message||"").trim(), low=q.toLowerCase().replace(/ё/g,"е").replace(/[.!?]+$/,"");
       if(this.pending){
