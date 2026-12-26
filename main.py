@@ -2,11 +2,13 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from pathlib import Path
 from datetime import datetime
+from urllib.parse import quote_plus
 import re
+import webbrowser
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
 
-APP_VERSION = "0.2.1"
+APP_VERSION = "0.3.0"
 MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
 
 
@@ -55,7 +57,8 @@ class DanyaGPT:
         controls = ttk.Frame(self.root, padding=(14, 0, 14, 8))
         controls.pack(fill="x")
         ttk.Button(controls, text="Обновить базу знаний", command=self.refresh).pack(side="left")
-        ttk.Button(controls, text="Мои заметки", command=self.show_notes).pack(side="left", padx=8)
+        ttk.Button(controls, text="Поиск в интернете", command=self.search_web).pack(side="left", padx=8)
+        ttk.Button(controls, text="Мои заметки", command=self.show_notes).pack(side="left")
         ttk.Label(self.root, textvariable=self.status, foreground="#9aa9c2", padding=(14, 5)).pack(anchor="w")
         self._say("Привет! Я Danya GPT Lite.\nЯ умею искать понятия в общей базе знаний и хранить твои локальные заметки.\nНапиши «помощь», чтобы увидеть команды.", "bot")
 
@@ -104,6 +107,16 @@ class DanyaGPT:
         notes = self._memory()
         self._say("\n".join(notes) if notes else "Пока заметок нет.", "bot")
 
+    def search_web(self, query=None):
+        query = (query if query is not None else self.entry.get()).strip()
+        if not query:
+            self._say("Сначала введи запрос для поиска в интернете.", "bot")
+            self.entry.focus_set()
+            return
+        url = "https://www.google.com/search?q=" + quote_plus(query)
+        opened = webbrowser.open_new_tab(url)
+        self._say("Открыл результаты поиска в браузере. Я пока не читаю страницы автоматически." if opened else "Не получилось открыть браузер автоматически. Попробуй скопировать запрос: " + query, "bot")
+
     def answer(self, message):
         text = message.strip()
         low = text.lower()
@@ -116,7 +129,8 @@ class DanyaGPT:
                     "• «что такое фотосинтез?» — поиск понятия в общей базе;\n"
                     "• «запомни: ...» — сохранить личную заметку;\n"
                     "• «мои заметки» — показать сохранённое;\n"
-                    "• «обновить базу» — загрузить свежую базу знаний.\n\n"
+                    "• «обновить базу» — загрузить свежую базу знаний;\n"
+                    "• «поиск: запрос» — открыть поиск в интернете.\n\n"
                     "Я пока ранняя Lite-версия: не умею отвечать на любые вопросы как большая языковая модель.")
         if low.startswith(("запомни:", "сохрани:", "запомни ", "сохрани ")):
             note = re.sub(r"^(запомни|сохрани)[: ]*", "", text, flags=re.I)
@@ -126,6 +140,10 @@ class DanyaGPT:
             return None
         if low in {"обновить базу", "обнови базу"}:
             self.refresh()
+            return None
+        search_match = re.match(r"^(?:поиск|найди в интернете|ищи в интернете)[: ]+(.+)$", text, re.I)
+        if search_match:
+            self.search_web(search_match.group(1))
             return None
         if not self.knowledge:
             return "Моя база знаний пока пустая. Подключись к интернету и нажми «Обновить базу знаний»."
