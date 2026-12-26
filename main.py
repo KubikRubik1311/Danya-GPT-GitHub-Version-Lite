@@ -22,7 +22,7 @@ class SchoolTaskDetector:
     @staticmethod
     def looks_like_school_task(message):
         text = message.lower().replace("ё", "е")
-        math_signal = bool(re.search(r"\\d\\s*[+*/=xх-]\\s*\\d|\\b(реши|вычисли|найди значение|уравнение|дроб|процент|задач)", text))
+        math_signal = bool(re.search(r"\d\s*[+*/=xх-]\s*\d|\b(реши|вычисли|найди значение|уравнение|дроб|процент|задач)", text))
         school_words = ("объясни", "домашн", "упражнен", "номер ", "параграф", "правило", "формул", "задач", "пример")
         subject_words = ("математ", "алгебр", "геометр", "истори", "русск", "физик", "хими", "биолог", "географ", "английск")
         return math_signal or (any(w in text for w in school_words) and any(w in text for w in subject_words))
