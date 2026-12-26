@@ -99,7 +99,7 @@ class DanyaGPT(nn.Module):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
             if isinstance(module, nn.Linear) and module.bias is not None:
                 nn.init.zeros_(module.bias)
-    def forward(self, input_ids, targets=None):
+    def forward(self, input_ids, targets=None, loss_mask=None):
         _, length = input_ids.shape
         if length > self.config.block_size:
             raise ValueError("Последовательность длиннее block_size")
@@ -108,7 +108,16 @@ class DanyaGPT(nn.Module):
         logits = self.lm_head(self.final_norm(self.blocks(x)))
         loss = None
         if targets is not None:
-            loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
+            token_losses = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)),
+                targets.reshape(-1),
+                reduction="none",
+            ).view_as(targets)
+            if loss_mask is None:
+                loss = token_losses.mean()
+            else:
+                weights = loss_mask.to(dtype=token_losses.dtype)
+                loss = (token_losses * weights).sum() / weights.sum().clamp_min(1.0)
         return logits, loss
     @torch.no_grad()
     def generate(self, input_ids, max_new_tokens=250, temperature=0.8, top_k=40,
