@@ -67,7 +67,7 @@ jobs:
       - name: Train from scratch
         if: ${{ inputs.resume_run_id == '' }}
         run: |
-          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps || '3000' }} --block-size 128 --batch-size 2 --width 64 --heads 4 --layers 3 --vocab-size 768 --eval-every 100 --checkpoint-every 100 --device cpu
+          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps || '3000' }} --block-size 128 --batch-size 2 --width 96 --heads 4 --layers 4 --vocab-size 1024 --eval-every 100 --checkpoint-every 100 --device cpu
 
       - name: Continue training from checkpoint
         if: ${{ inputs.resume_run_id != '' }}
