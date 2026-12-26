@@ -164,7 +164,7 @@ function smallTalkReply(message){
  return null;
 }
 let isSending=false;
-document.getElementById("form").addEventListener("submit",async e=>{e.preventDefault();if(isSending)return;const input=document.getElementById("question"),sendButton=document.getElementById("send"),q=input.value.trim();if(!q)return;isSending=true;sendButton.disabled=true;sendButton.textContent="Отвечаю…";addMessage(q,"user");input.value="";const searchMatch=q.match(/^(?:поиск|найди в интернете|найди в сети|ищи в интернете)[: ]+(.+)$/i);if(searchMatch){const found=await answerWithSearch(searchMatch[1]);if(!found)addMessage("Не удалось получить результаты из интернета. Проверь подключение и попробуй ещё раз.","bot");return}const low=q.toLowerCase().replace(/ё/g,"е").trim();let reply=null;
+document.getElementById("form").addEventListener("submit",async e=>{e.preventDefault();if(isSending)return;const input=document.getElementById("question"),sendButton=document.getElementById("send"),q=input.value.trim();if(!q)return;isSending=true;sendButton.disabled=true;sendButton.textContent="Отвечаю…";try{addMessage(q,"user");input.value="";const searchMatch=q.match(/^(?:поиск|найди в интернете|найди в сети|ищи в интернете)[: ]+(.+)$/i);if(searchMatch){const found=await answerWithSearch(searchMatch[1]);if(!found)addMessage("Не удалось получить результаты из интернета. Проверь подключение и попробуй ещё раз.","bot");return}const low=q.toLowerCase().replace(/ё/g,"е").trim();let reply=null;
 if(/^(сгенерируй|марков)[: ]/i.test(q)){const seed=q.replace(/^(сгенерируй|марков)[: ]*/i,"");reply="Экспериментальная генерация цепью Маркова (текст может быть бессвязным и не является проверенным фактом):\n\n"+generateMarkov(seed)}
 else if(/^(запомни|сохрани)[: ]/i.test(q)){reply=rememberNote(q.replace(/^(запомни|сохрани)[: ]*/i,""))}
 else if(/^(что ты помнишь|покажи память|мои заметки|моя память)$/i.test(low)){reply=memoryReply()}
@@ -180,7 +180,6 @@ const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей ли�
 }catch(error){console.error("Ошибка обработки сообщения:",error);addMessage("Не удалось обработать сообщение. Попробуй ещё раз — предыдущие сообщения останутся в чате.","bot")}finally{isSending=false;const sendButton=document.getElementById("send");sendButton.disabled=false;sendButton.textContent="Отправить"}
 });
 
-try{
 const CHAT_RESET_KEY="danya_lite_chat_reset_v2";try{if(localStorage.getItem(CHAT_RESET_KEY)!=="done"){localStorage.removeItem(CHAT_KEY);localStorage.setItem(CHAT_RESET_KEY,"done")}}catch(_){};
 restoreChat();if(!savedChat.length)addMessage("Привет! Я Danya GPT Lite. Задай вопрос — я попробую найти информацию и объяснить её.","bot");
 restoreContext();
