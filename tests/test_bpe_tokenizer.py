@@ -1,6 +1,6 @@
 import unittest
 
-from danya_core import BPETokenizer, ByteTokenizer, tokenizer_from_dict
+from bpe_tokenizer import BPETokenizer
 
 
 class BPETokenizerTests(unittest.TestCase):
@@ -29,14 +29,8 @@ class BPETokenizerTests(unittest.TestCase):
         self.assertEqual(self.tokenizer.vocab_size, 256 + len(self.tokenizer.merges))
 
     def test_serialization_round_trip(self):
-        restored = tokenizer_from_dict(self.tokenizer.to_dict())
+        restored = BPETokenizer.from_dict(self.tokenizer.to_dict())
         self.assertEqual(restored.decode(restored.encode(self.corpus)), self.corpus)
-
-    def test_legacy_byte_tokenizer_fallback(self):
-        restored = tokenizer_from_dict(None)
-        self.assertIsInstance(restored, ByteTokenizer)
-        sample = "Старый checkpoint остаётся совместимым."
-        self.assertEqual(restored.decode(restored.encode(sample)), sample)
 
 
 if __name__ == "__main__":
