@@ -286,14 +286,14 @@ async function utilityAnswer(query){
 async function searchWebAnswer(query){
  const clean=String(query||"").trim();if(!clean)return null;
  const isFortnite=/fortnite|фортнайт/i.test(clean);
- const tokens=clean.toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu)||[];
+ const tokens=clean.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[];
  const stop=new Set(["что","это","как","где","когда","почему","кто","какой","какая","какие","про","для","или","есть","был","была","были","the","and","for","with","what","who","when","where","how","does","about"]);
  const terms=[...new Set(tokens.filter(x=>!stop.has(x)))];
  const wikiSources=[{url:"https://ru.wikipedia.org/w/api.php",lang:"ru"},{url:"https://en.wikipedia.org/w/api.php",lang:"en"}];
  const wikiAttempts=await Promise.allSettled(wikiSources.map(async source=>{
   const url=source.url+"?action=query&generator=search&gsrsearch="+encodeURIComponent(clean)+"&gsrlimit=4&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
   const response=await fetch(url,{headers:{"Accept":"application/json"}});if(!response.ok)throw Error("Wikipedia HTTP "+response.status);
-  const data=await response.json();return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\\s+/g," ").trim().slice(0,1800),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")",domain:"wikipedia.org"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://"));
+  const data=await response.json();return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\s+/g," ").trim().slice(0,1800),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")",domain:"wikipedia.org"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://"));
  }));
  const wiki=wikiAttempts.filter(x=>x.status==="fulfilled").flatMap(x=>x.value);
  let google=[];
@@ -301,14 +301,14 @@ async function searchWebAnswer(query){
  try{
   const response=await fetch("https://r.jina.ai/http://www.google.com/search?udm=14&q="+encodeURIComponent(googleQuery),{headers:{"Accept":"text/plain"}});
   if(response.ok){
-   const lines=(await response.text()).slice(0,55000).split(/\\r?\\n/),seen=new Set();
+   const lines=(await response.text()).slice(0,55000).split(/\r?\n/),seen=new Set();
    for(let i=0;i<lines.length&&google.length<12;i++){
-    const m=lines[i].match(/\\[([^\\]]{3,180})\\]\\((https?:\\/\\/[^)]+)\\)/);if(!m)continue;
+    const m=lines[i].match(/\[([^\]]{3,180})\]\((https?:\/\/[^)]+)\)/);if(!m)continue;
     const title=m[1].trim(),url=m[2].trim();
-    if(/google\\.|googleusercontent|jina\\.ai|accounts\\.google/i.test(url)||seen.has(url)||!/^https?:\\/\\//i.test(url))continue;
-    let domain="";try{domain=new URL(url).hostname.replace(/^www\\./,"").toLowerCase()}catch(e){continue}
-    if(isFortnite&&!/(^|\\.)fortnite\\.com$|(^|\\.)fortnite\\.gg$|(^|\\.)fortnite\\.fandom\\.com$|(^|\\.)liquipedia\\.net$/.test(domain))continue;
-    seen.add(url);const snippet=lines.slice(i+1,i+5).join(" ").replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)/g,"$1").replace(/[*#>]/g," ").replace(/\\s+/g," ").trim().slice(0,1100);
+    if(/google\.|googleusercontent|jina\.ai|accounts\.google/i.test(url)||seen.has(url)||!/^https?:\/\//i.test(url))continue;
+    let domain="";try{domain=new URL(url).hostname.replace(/^www\./,"").toLowerCase()}catch(e){continue}
+    if(isFortnite&&!/(^|\.)fortnite\.com$|(^|\.)fortnite\.gg$|(^|\.)fortnite\.fandom\.com$|(^|\.)liquipedia\.net$/.test(domain))continue;
+    seen.add(url);const snippet=lines.slice(i+1,i+5).join(" ").replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,"$1").replace(/[*#>]/g," ").replace(/\s+/g," ").trim().slice(0,1100);
     google.push({title,extract:snippet,url,source:"Google Search · "+domain,domain});
    }
   }
@@ -319,12 +319,12 @@ async function searchWebAnswer(query){
   try{
    const response=await fetch("https://r.jina.ai/http://www.google.com/search?udm=14&q="+encodeURIComponent(clean+" Fortnite"),{headers:{"Accept":"text/plain"}});
    if(response.ok){
-    const lines=(await response.text()).slice(0,50000).split(/\\r?\\n/),seen=new Set(google.map(x=>x.url));
+    const lines=(await response.text()).slice(0,50000).split(/\r?\n/),seen=new Set(google.map(x=>x.url));
     for(let i=0;i<lines.length&&google.length<10;i++){
-     const m=lines[i].match(/\\[([^\\]]{3,180})\\]\\((https?:\\/\\/[^)]+)\\)/);if(!m)continue;
-     const title=m[1].trim(),url=m[2].trim();if(seen.has(url)||/google\\.|jina\\.ai/i.test(url))continue;
-     let domain="";try{domain=new URL(url).hostname.replace(/^www\\./,"").toLowerCase()}catch(e){continue}
-     seen.add(url);google.push({title,extract:lines.slice(i+1,i+4).join(" ").replace(/\\s+/g," ").trim().slice(0,900),url,source:"Google Search · "+domain,domain});
+     const m=lines[i].match(/\[([^\]]{3,180})\]\((https?:\/\/[^)]+)\)/);if(!m)continue;
+     const title=m[1].trim(),url=m[2].trim();if(seen.has(url)||/google\.|jina\.ai/i.test(url))continue;
+     let domain="";try{domain=new URL(url).hostname.replace(/^www\./,"").toLowerCase()}catch(e){continue}
+     seen.add(url);google.push({title,extract:lines.slice(i+1,i+4).join(" ").replace(/\s+/g," ").trim().slice(0,900),url,source:"Google Search · "+domain,domain});
     }
    }
   }catch(error){}
@@ -334,9 +334,9 @@ async function searchWebAnswer(query){
  for(const item of candidates){if(seenUrls.has(item.url))continue;seenUrls.add(item.url);unique.push(item)}
  if(!unique.length)return null;
  const domainWeight=domain=>isFortnite?(
-  /(^|\\.)epicgames\\.com$|(^|\\.)fortnite\\.com$/.test(domain)?7:
-  /(^|\\.)fortnite\\.gg$/.test(domain)?6:
-  /(^|\\.)fortnite\\.fandom\\.com$|(^|\\.)liquipedia\\.net$/.test(domain)?5:0
+  /(^|\.)epicgames\.com$|(^|\.)fortnite\.com$/.test(domain)?7:
+  /(^|\.)fortnite\.gg$/.test(domain)?6:
+  /(^|\.)fortnite\.fandom\.com$|(^|\.)liquipedia\.net$/.test(domain)?5:0
  ):domain==="wikipedia.org"?4:0;
  const scoreText=text=>{
   const hay=String(text||"").toLocaleLowerCase();
@@ -349,10 +349,10 @@ async function searchWebAnswer(query){
   .sort((a,b)=>b.score-a.score).slice(0,isFortnite?6:5);
  const inspected=await Promise.allSettled(prelim.map(async item=>{
   try{
-   const page=await fetch("https://r.jina.ai/https://"+item.url.replace(/^https?:\\/\\//i,""),{headers:{"Accept":"text/plain"}});
+   const page=await fetch("https://r.jina.ai/https://"+item.url.replace(/^https?:\/\//i,""),{headers:{"Accept":"text/plain"}});
    if(!page.ok)return item;
-   const body=(await page.text()).replace(/\\r/g,"").slice(0,18000);
-   const paragraphs=body.split(/\\n{1,2}/).map(x=>x.replace(/[#>*_\`]/g," ").replace(/\\s+/g," ").trim()).filter(x=>x.length>90&&x.length<1400);
+   const body=(await page.text()).replace(/\r/g,"").slice(0,18000);
+   const paragraphs=body.split(/\n{1,2}/).map(x=>x.replace(/[#>*_\`]/g," ").replace(/\s+/g," ").trim()).filter(x=>x.length>90&&x.length<1400);
    let best=paragraphs.sort((a,b)=>scoreText(b)-scoreText(a))[0]||"";
    if(best)item.extract=best.slice(0,1150);
    item.pageText=body;
@@ -366,9 +366,9 @@ async function searchWebAnswer(query){
  // Only show the winning answer. Other pages are used as independent checks,
  // not printed as a list of competing answers.
  const supporting=ranked.slice(1).filter(x=>scoreText(x.title+" "+x.extract)>0).slice(0,3);
- const winnerWords=new Set((String(winner.extract||"").toLowerCase().match(/[\\p{L}\\p{N}]{4,}/gu)||[]));
+ const winnerWords=new Set((String(winner.extract||"").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[]));
  const corroborating=supporting.filter(x=>{
-  const words=(String(x.extract||"").toLowerCase().match(/[\\p{L}\\p{N}]{4,}/gu)||[]);
+  const words=(String(x.extract||"").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[]);
   const common=words.filter(w=>winnerWords.has(w)).length;
   return common>=Math.min(3,Math.max(1,Math.ceil(words.length*0.12)));
  });
