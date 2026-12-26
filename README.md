@@ -62,7 +62,7 @@ GitHub Pages: https://kubikrubik1311.github.io/Danya-GPT-GitHub-Version-Lite/
 
 В репозитории теперь есть независимый Transformer, который обучается с нуля и генерирует текст локально — без Gemini API и других удалённых генеративных сервисов. Это экспериментальное ядро, а не готовая модель уровня Gemini: перед использованием его нужно обучить на собственном качественном текстовом корпусе.
 
-- `danya_core.py` — decoder-only Transformer и собственный byte-level BPE-токенизатор (с поддержкой старых byte-checkpoint).
+- `danya_core.py` — decoder-only Transformer; старые byte-checkpoint поддерживаются.\n- `bpe_tokenizer.py` — независимый от PyTorch byte-level BPE-токенизатор.
 - `train_core.py` — обучение модели на CPU или CUDA.
 - `generate_core.py` — локальная генерация после обучения.
 - `CORE_README.md` — инструкция по подготовке данных, обучению и запуску.\n- `tests/test_bpe_tokenizer.py` — тесты обратного преобразования BPE для кириллицы, латиницы, пробелов и пунктуации.
