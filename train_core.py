@@ -1,6 +1,7 @@
 """Train or resume the Danya GPT Core Transformer."""
 import argparse
 import hashlib
+import math
 import json
 import os
 from pathlib import Path
@@ -75,6 +76,9 @@ def save_checkpoint(path, model, optimizer, tokenizer, step, data_hash, args):
             "batch_size": args.batch_size,
             "learning_rate": args.lr,
             "seed": args.seed,
+            "gradient_accumulation": args.gradient_accumulation,
+            "warmup_steps": args.warmup_steps,
+            "min_lr_ratio": args.min_lr_ratio,
         },
         "rng_state": {
             "python": random.getstate(),
@@ -115,6 +119,12 @@ def main():
     p.add_argument("--heads", type=int, default=None)
     p.add_argument("--width", type=int, default=None)
     p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--gradient-accumulation", type=int, default=1,
+                   help="Число micro-batch на один шаг оптимизатора")
+    p.add_argument("--warmup-steps", type=int, default=100,
+                   help="Плавный разгон learning rate в начале обучения")
+    p.add_argument("--min-lr-ratio", type=float, default=0.1,
+                   help="Минимальный LR как доля от --lr в конце cosine decay")
     p.add_argument("--eval-every", type=int, default=200)
     p.add_argument("--checkpoint-every", type=int, default=200,
                    help="Сохранять checkpoint каждые N шагов")
@@ -130,6 +140,12 @@ def main():
             p.error(f"--{name.replace(chr(95), chr(45))} должен быть положительным")
     if args.lr <= 0:
         p.error("--lr должен быть больше нуля")
+    if args.gradient_accumulation < 1:
+        p.error("--gradient-accumulation должен быть не меньше 1")
+    if args.warmup_steps < 0:
+        p.error("--warmup-steps не может быть отрицательным")
+    if not 0 < args.min_lr_ratio <= 1:
+        p.error("--min-lr-ratio должен быть в диапазоне (0, 1]")
     if args.device == "cuda" and not torch.cuda.is_available():
         p.error("CUDA не обнаружена")
 
@@ -208,11 +224,30 @@ def main():
     print(f"План: шаги {start_step + 1}–{total_step} ({args.steps} новых шагов)")
     model.train()
 
+    print(f"Эффективный batch: {args.batch_size * args.gradient_accumulation}; "
+          f"warmup: {args.warmup_steps} шагов; cosine decay до {args.min_lr_ratio:.0%} LR.")
     for step in range(start_step + 1, total_step + 1):
-        x, y = batch(train, args.batch_size, cfg.block_size, device)
-        _, loss = model(x, y)
+        # Linear warmup, затем cosine decay на протяжении текущего запуска.
+        local_step = step - start_step
+        warmup = min(args.warmup_steps, args.steps)
+        if warmup and local_step <= warmup:
+            lr_scale = local_step / warmup
+        else:
+            decay_span = max(1, args.steps - warmup)
+            progress = min(1.0, max(0.0, (local_step - warmup) / decay_span))
+            cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+            lr_scale = args.min_lr_ratio + (1.0 - args.min_lr_ratio) * cosine
+        current_lr = args.lr * lr_scale
+        for group in optimizer.param_groups:
+            group["lr"] = current_lr
+
         optimizer.zero_grad(set_to_none=True)
-        loss.backward()
+        accumulated_loss = 0.0
+        for _ in range(args.gradient_accumulation):
+            x, y = batch(train, args.batch_size, cfg.block_size, device)
+            _, loss = model(x, y)
+            (loss / args.gradient_accumulation).backward()
+            accumulated_loss += loss.item()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
 
@@ -220,7 +255,9 @@ def main():
         should_save = step % args.checkpoint_every == 0 or step == total_step
         if should_eval:
             metrics = evaluate(model, train, val, args.batch_size, cfg.block_size, device)
-            print(f"Шаг {step}/{total_step} | train {metrics['train']:.3f} | val {metrics['val']:.3f}")
+            mean_loss = accumulated_loss / args.gradient_accumulation
+            print(f"Шаг {step}/{total_step} | batch loss {mean_loss:.3f} | "
+                  f"train {metrics['train']:.3f} | val {metrics['val']:.3f} | LR {current_lr:.2e}")
         if should_save:
             save_checkpoint(target, model, optimizer, tokenizer, step, data_hash, args)
             print(f"Checkpoint сохранён: {target.resolve()} (шаг {step})")
