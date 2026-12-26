@@ -70,9 +70,9 @@ jobs:
         run: |
           python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --resume resume/danya_gpt_core.pt --steps ${{ inputs.steps || '1000' }} --batch-size 2 --eval-every 100 --checkpoint-every 100 --device cpu
 
-      - name: Evaluate model
+      - name: Evaluate model on held-out reference set
         run: |
-          python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/validation.txt --device cpu | tee evaluation.txt
+          python evaluate_core.py --model danya_gpt_core.pt --data data/validation.txt --device cpu | tee evaluation.txt
 
       - name: Export browser model
         run: python export_browser_model.py --model danya_gpt_core.pt --out browser_model.json
