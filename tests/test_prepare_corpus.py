@@ -82,5 +82,17 @@ class PrepareCorpusTests(unittest.TestCase):
             split_paragraphs(["one", "two"], 0.7, 0.4)
 
 
+    def test_diverse_corpus_has_103_distinct_answers(self):
+        corpus = Path(__file__).resolve().parents[1] / "data" / "diverse_dialogues_103.txt"
+        paragraphs, _ = prepare_paragraphs(corpus.read_text(encoding="utf-8"))
+        answers = []
+        for paragraph in paragraphs:
+            match = __import__("re").search(r"(?im)^Danya GPT:\\s*(.+)$", paragraph)
+            self.assertIsNotNone(match, f"Нет ответа в примере: {paragraph[:80]}")
+            answers.append(match.group(1).strip())
+        self.assertEqual(len(paragraphs), 103)
+        self.assertEqual(len(set(answers)), 103)
+
+
 if __name__ == "__main__":
     unittest.main()
