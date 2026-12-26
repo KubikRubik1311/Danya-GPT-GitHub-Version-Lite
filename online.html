@@ -44,28 +44,29 @@ function bestMemoryMatch(question){const q=tokens(question);if(!q.size||!persona
 function restoreChat(){if(!savedChat.length)return;const box=document.getElementById("messages");box.replaceChildren();for(const item of savedChat.slice(-MAX_CHAT_MESSAGES)){if(item&&typeof item.text==="string"&&(item.kind==="user"||item.kind==="bot")){const el=document.createElement("div");el.className="msg "+item.kind;el.textContent=item.text;box.append(el)}}box.scrollTop=box.scrollHeight}
 
 document.getElementById("status").textContent="Встроенная база загружена: "+Object.keys(knowledge).length+" понятий.";
-function tokens(s){return new Set((String(s).toLowerCase().match(/[a-zа-яё0-9]+/g)||[]).filter(w=>w.length>1&&!STOP.has(w)).map(w=>{for(const suf of SUFFIXES){if(w.length-suf.length>=3&&w.endsWith(suf))return w.slice(0,-suf.length)}return w}))}
+function normalizeText(s){return String(s??"").toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9]+/g," ").replace(/\s+/g," ").trim()}
+function tokens(s){return new Set(normalizeText(s).split(" ").filter(w=>w.length>1&&!STOP.has(w)).map(w=>{for(const suf of SUFFIXES){if(w.length-suf.length>=3&&w.endsWith(suf))return w.slice(0,-suf.length)}return w}))}
 function similarity(a,b){let prev=Array(b.length+1).fill(0);for(let i=1;i<=a.length;i++){let cur=Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur}return prev[b.length]/Math.max(a.length,b.length)}
 function bestMatch(question){
- const q=tokens(question);if(!q.size)return null;
- const normalized=String(question).toLowerCase().replace(/ё/g,"е");
+ const raw=normalizeText(question),q=tokens(question);if(!q.size)return null;
  let best=null;
  for(const [term,definition] of Object.entries(knowledge)){
-  const normalizedTerm=term.toLowerCase().replace(/ё/g,"е");
-  const t=tokens(term),d=tokens(definition);
+  const termNorm=normalizeText(term),t=tokens(term),d=tokens(definition);
   let termHits=0,definitionHits=0,fuzzyHits=0;
   for(const word of q){if(t.has(word))termHits++;if(d.has(word))definitionHits++}
   for(const word of q){
    if(word.length<5||t.has(word))continue;
    let closest=0;
    for(const candidate of t){if(candidate.length>=5)closest=Math.max(closest,similarity(word,candidate))}
-   if(closest>=.86)fuzzyHits++;
+   if(closest>=.84)fuzzyHits++;
   }
-  const exactPhrase=normalized.includes(normalizedTerm);
-  const score=termHits*8+fuzzyHits*4+Math.min(definitionHits,2)*.75+(exactPhrase?12:0);
-  if((termHits>0||fuzzyHits>0)&&(!best||score>best.score))best={term,definition,score};
+  const exactPhrase=raw.includes(termNorm);
+  const termCoverage=termHits/Math.max(1,t.size);
+  const queryCoverage=termHits/Math.max(1,q.size);
+  const score=(exactPhrase?30:0)+termHits*9+fuzzyHits*5+termCoverage*5+queryCoverage*4+Math.min(definitionHits,2)*.6;
+  if((termHits>0||fuzzyHits>0)&&(!best||score>best.score))best={term,definition,score,termHits,exactPhrase};
  }
- return best&&best.score>=7?best:null;
+ return best&&(best.exactPhrase||best.termHits>0)&&best.score>=8?best:null;
 }
 function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind});savedChat=savedChat.slice(-MAX_CHAT_MESSAGES);persistChat()}
 async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.8");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.8");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая");document.getElementById("status").textContent="База загружена: "+Object.keys(knowledge).length+" понятий."; }catch(e){knowledge=FALLBACK_KNOWLEDGE;document.getElementById("status").textContent="Ошибка загрузки базы: "+(e&&e.message?e.message:String(e))+". Используется резервная база: "+Object.keys(knowledge).length+" понятий.";console.warn("Используется встроенная резервная база",e)}}
@@ -92,7 +93,7 @@ else if(/^(очисти память|удали всю память)$/i.test(low
 else if(/^(очисти чат|удали историю чата)$/i.test(low)){savedChat=[];persistChat();document.getElementById("messages").replaceChildren();reply="История чата очищена."}
 if(reply){addMessage(reply,"bot");return}
 const greeting=smallTalkReply(q);if(greeting){addMessage(greeting,"bot");return}
-if(/^(а\\s*)?(подробнее|почему|зачем|как|где|когда|а ещё|а еще|расскажи больше)\\??$/i.test(low)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\\n\\n"+lastMatch.definition+"\\n\\nМоя база пока содержит краткие определения, поэтому дополнительных подробностей без источника я не буду выдумывать.","bot");return}
+if(/^(а\\s*)?(подробнее|почему|зачем|как|где|когда|а ещё|а еще|расскажи больше|пример|примеры|понятнее)\\??$/i.test(low)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\\n\\n"+lastMatch.definition+"\\n\\nМоя база пока содержит краткие определения, поэтому дополнительных подробностей без источника я не буду выдумывать.","bot");return}
 if(!Object.keys(knowledge).length){addMessage("База знаний пока не загружена. Попробуй обновить страницу чуть позже.","bot");return}
 const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей личной памяти записано:\\n"+remembered,"bot");return}const match=bestMatch(q);if(match){lastMatch=match;addMessage(match.term+"\\n\\n"+match.definition,"bot")}else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине. Можешь также сохранить личную заметку командой «запомни: ...».","bot")
 });
