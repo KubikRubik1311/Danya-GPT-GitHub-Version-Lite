@@ -153,7 +153,7 @@ class DanyaGPT:
                     self.school_pending = False
                     first_step = self.school_tutor.handle(self.school_pending_task)
                     self.school_pending_task = ""
-                    return "Школьный модуль установлен и включён.\\n" + (first_step or "Напиши, с чего хочешь начать.")
+                    return "Школьный модуль установлен и включён.\n" + (first_step or "Напиши, с чего хочешь начать.")
                 except Exception as error:
                     self.school_pending = False
                     return "Не удалось установить школьный модуль: " + str(error)
@@ -168,6 +168,7 @@ class DanyaGPT:
                 return school_reply
         elif SchoolTaskDetector.looks_like_school_task(text):
             self.school_pending = True
+            self.school_pending_task = text
             return "Похоже, это школьное задание. Установить и запустить школьный модуль? Он будет добавлен только после твоего согласия."
         if not text:
             return
