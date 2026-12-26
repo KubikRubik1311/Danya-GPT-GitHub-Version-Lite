@@ -46,6 +46,14 @@ Checkpoint сохраняет веса, BPE, состояние AdamW, номе�
 
 При resume архитектура и токенизатор загружаются из checkpoint. Используй тот же обучающий файл: скрипт проверяет его SHA-256.
 
+## Параметры генерации
+
+По умолчанию генератор использует temperature 0.8, top-k 40, top-p 0.9 и repetition penalty 1.12 на окне последних 64 токенов. Пример настройки:
+
+    python generate_core.py --prompt "Объясни, что такое нейронная сеть" --tokens 180 --top-p 0.92 --repetition-penalty 1.15
+
+Параметр top-p 1 отключает nucleus-фильтр, repetition-penalty 1 отключает штраф за повторы, repeat-window 0 не учитывает историю повторов. Эти параметры влияют на разнообразие текста, но не добавляют модели знаний и не гарантируют фактическую точность.
+
 ## Оценка
 
     python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/validation.txt
