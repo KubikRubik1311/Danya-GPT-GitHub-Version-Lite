@@ -143,7 +143,6 @@ window.addEventListener("error",function(event){var box=document.getElementById(
 window.addEventListener("unhandledrejection",function(event){var box=document.getElementById("messages");if(!box)return;var note=document.getElementById("startup-error");if(!note){note=document.createElement("div");note.id="startup-error";note.className="msg bot";box.append(note);}note.textContent="Ошибка запуска чата: "+String(event.reason&&event.reason.message||event.reason||"неизвестная ошибка");});
 </script>
 <script src="browser_model.js?v=0.8.5"></script>
-<script src="school_mode.js?v=1.0.0"></script>
 <script>
 const BASE="./";
 let browserModel=null,browserModelLoading=null;
@@ -415,7 +414,20 @@ function smallTalkReply(message){
 }
 document.getElementById("clear-chat").addEventListener("click",()=>{const box=document.getElementById("messages");box.replaceChildren();savedChat=[];lastMatch=null;try{localStorage.removeItem(CONTEXT_KEY)}catch(_){}const welcome=document.createElement("div");welcome.className="msg bot";welcome.textContent="Чат очищен. Начнём заново — какой у тебя вопрос?";box.append(welcome);box.scrollTop=0;document.getElementById("question").focus()});
 let isSending=false;
-document.getElementById("form").addEventListener("submit",async e=>{e.preventDefault();if(isSending)return;const input=document.getElementById("question"),sendButton=document.getElementById("send"),q=input.value.trim();if(!q)return;isSending=true;sendButton.disabled=true;sendButton.textContent="Отвечаю…";try{addMessage(q,"user");input.value="";if(window.DanyaSchoolTutor){window.danyaSchoolTutor=window.danyaSchoolTutor||new window.DanyaSchoolTutor();const schoolReply=window.danyaSchoolTutor.handle(q);if(schoolReply){addMessage(schoolReply,"bot");return}}const searchMatch=q.match(/^(?:поиск|найди в интернете|найди в сети|ищи в интернете)[: ]+(.+)$/i);if(searchMatch){const found=await answerWithSearch(searchMatch[1]);if(!found)addMessage("Не удалось получить результаты из интернета. Проверь подключение и попробуй ещё раз.","bot");return}const low=q.toLowerCase().replace(/ё/g,"е").trim();let reply=null;
+let schoolModulePending=false,schoolTutor=null;
+document.getElementById("form").addEventListener("submit",async e=>{e.preventDefault();if(isSending)return;const input=document.getElementById("question"),sendButton=document.getElementById("send"),q=input.value.trim();if(!q)return;isSending=true;sendButton.disabled=true;sendButton.textContent="Отвечаю…";try{addMessage(q,"user");input.value="";
+if(schoolModulePending){
+ const low=q.toLowerCase().replace(/ё/g,"е").trim();
+ if(["да","ага","конечно","запускай","включай","давай"].includes(low)){
+  try{await import("./school_mode.js?v=1.0.1");schoolTutor=new window.DanyaSchoolTutor(true);schoolModulePending=false;addMessage("Школьный модуль установлен и включён. Сначала напиши, что ты уже попробовал, или предложи первый шаг.","bot");return}
+  catch(err){schoolModulePending=false;addMessage("Не удалось установить школьный модуль: "+(err.message||err),"bot");return}
+ }
+ if(["нет","не надо","отмена","обычный режим"].includes(low)){schoolModulePending=false;addMessage("Хорошо, продолжаем в обычном режиме.","bot");return}
+ addMessage("Установить и запустить школьный модуль? Ответь «да» или «нет».","bot");return;
+}
+if(schoolTutor){const reply=schoolTutor.handle(q);if(reply){addMessage(reply,"bot");return}}
+else if(/\\d\\s*[+*/=xх-]\\s*\\d|\\b(реши|вычисли|найди значение|уравнение|дроб|процент|задач)/i.test(q)||((/объясни|домашн|упражнен|номер |параграф|правило|формул|задач|пример/i.test(q))&&/математ|алгебр|геометр|истори|русск|физик|хими|биолог|географ|английск/i.test(q))){schoolModulePending=true;addMessage("Похоже, это школьное задание. Установить и запустить школьный модуль? Он будет добавлен только после твоего согласия.","bot");return}
+const searchMatch=q.match(/^(?:поиск|найди в интернете|найди в сети|ищи в интернете)[: ]+(.+)$/i);if(searchMatch){const found=await answerWithSearch(searchMatch[1]);if(!found)addMessage("Не удалось получить результаты из интернета. Проверь подключение и попробуй ещё раз.","bot");return}const low=q.toLowerCase().replace(/ё/g,"е").trim();let reply=null;
 if(/^тест модели[: ]/i.test(q)){const prompt=q.replace(/^тест модели[: ]*/i,"");try{const model=await loadBrowserModel();reply="Собственная Transformer-модель (эксперимент, качество пока ограничено):\n\n"+model.generate("Пользователь: "+prompt+"\nDanya GPT:",{maxNewTokens:96})}catch(err){reply="Собственная модель пока не загружена: "+err.message+"\nРабочий чат и интернет-поиск продолжают работать."}}
 else if(/^(сгенерируй|марков)[: ]/i.test(q)){const seed=q.replace(/^(сгенерируй|марков)[: ]*/i,"");reply="Экспериментальная генерация цепью Маркова (текст может быть бессвязным и не является проверенным фактом):\n\n"+generateMarkov(seed)}
 else if(/^(запомни|сохрани)[: ]/i.test(q)){reply=rememberNote(q.replace(/^(запомни|сохрани)[: ]*/i,""))}
