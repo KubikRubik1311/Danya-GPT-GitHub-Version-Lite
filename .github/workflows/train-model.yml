@@ -96,6 +96,7 @@ jobs:
           path: |
             danya_gpt_core.pt
             data/tokenizer.json
-            evaluation.txt\n            test_evaluation.txt
+            evaluation.txt
+            test_evaluation.txt
           if-no-files-found: error
           retention-days: 30
