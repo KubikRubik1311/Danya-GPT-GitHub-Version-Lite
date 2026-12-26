@@ -72,7 +72,8 @@ jobs:
 
       - name: Evaluate model on held-out reference set
         run: |
-          python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/validation.txt --device cpu | tee evaluation.txt\n          python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/test.txt --device cpu | tee test_evaluation.txt
+          python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/validation.txt --device cpu | tee evaluation.txt
+          python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/test.txt --device cpu | tee test_evaluation.txt
 
       - name: Export browser model
         run: python export_browser_model.py --model danya_gpt_core.pt --out browser_model.json
