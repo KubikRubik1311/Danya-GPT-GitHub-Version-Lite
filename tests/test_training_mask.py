@@ -1,0 +1,42 @@
+import unittest
+
+from train_core import encode_dialogue_corpus, batch
+
+
+class CharacterTokenizer:
+    def encode(self, text):
+        return [ord(char) for char in text]
+
+
+class TrainingMaskTests(unittest.TestCase):
+    def test_only_assistant_answers_receive_loss(self):
+        raw = (
+            "Пользователь: Вопрос один?\nDanya GPT: Ответ один.\n\n"
+            "Пользователь: Вопрос два?\nDanya GPT: Ответ два."
+        )
+        ids, mask = encode_dialogue_corpus(raw, CharacterTokenizer())
+        decoded = "".join(chr(value) for value in ids.tolist())
+        self.assertIn("Пользователь: Вопрос один?", decoded)
+        self.assertIn("Danya GPT: Ответ один.", decoded)
+        self.assertEqual(len(ids), len(mask))
+        marked = "".join(
+            chr(value) for value, active in zip(ids.tolist(), mask.tolist()) if active
+        )
+        self.assertEqual(marked, "Ответ один.Ответ два.")
+        self.assertEqual(float(mask.sum()), len(marked))
+
+    def test_batch_contains_assistant_targets(self):
+        import torch
+
+        ids = torch.arange(200, dtype=torch.long)
+        mask = torch.zeros(200, dtype=torch.float32)
+        mask[40:80] = 1
+        x, y, target_mask = batch(ids, mask, 4, 16, "cpu")
+        self.assertEqual(tuple(x.shape), (4, 16))
+        self.assertEqual(tuple(y.shape), (4, 16))
+        self.assertEqual(tuple(target_mask.shape), (4, 16))
+        self.assertTrue(bool(target_mask.any()))
+
+
+if __name__ == "__main__":
+    unittest.main()
