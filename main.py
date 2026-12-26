@@ -169,22 +169,22 @@ class DanyaGPT:
             with zipfile.ZipFile(path) as archive:
                 root = ET.fromstring(archive.read("word/document.xml"))
             ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
-            return "\\n".join("".join(node.itertext()) for node in root.findall(".//w:p", ns))
+            return "\n".join("".join(node.itertext()) for node in root.findall(".//w:p", ns))
         if suffix == ".pdf":
             try:
                 from pypdf import PdfReader
             except ImportError as error:
                 raise ValueError("Для PDF нужен пакет pypdf. Установи его командой: python -m pip install pypdf") from error
-            return "\\n".join(page.extract_text() or "" for page in PdfReader(str(path)).pages)
+            return "\n".join(page.extract_text() or "" for page in PdfReader(str(path)).pages)
         raise ValueError("Поддерживаются TXT, MD, CSV, JSON, DOCX и PDF.")
 
     def _answer_from_document(self, question):
-        paragraphs = [part.strip() for part in re.split(r"\n{1,}|(?<=[.!?])\\s+", self.document_context) if len(part.strip()) > 25]
+        paragraphs = [part.strip() for part in re.split(r"\n{1,}|(?<=[.!?])\s+", self.document_context) if len(part.strip()) > 25]
         query_words = words(question) - {"что", "это", "как", "почему", "расскажи", "объясни", "документ", "файл"}
         ranked = sorted(((len(query_words & words(part)), part) for part in paragraphs), reverse=True)
         useful = [part for score, part in ranked[:4] if score > 0]
         if useful:
-            return "Вот подходящие фрагменты из прикреплённого документа (это поиск по тексту, а не полноценное понимание документа):\\n\\n" + "\\n\\n".join(useful)
+            return "Вот подходящие фрагменты из прикреплённого документа (это поиск по тексту, а не полноценное понимание документа):\n\n" + "\n\n".join(useful)
         return "Я не нашёл в документе фрагмент, связанный с вопросом. Попробуй указать термин или точнее сформулировать запрос."
 
     def show_notes(self):
@@ -301,12 +301,12 @@ class DanyaGPT:
                     self.school_pending = False
                     first_step = self.school_tutor.handle(self.school_pending_task)
                     self.school_pending_task = ""
-                    return "Школьный модуль скачан и включён. Он работает локально.\\n" + (first_step or "Напиши, с чего хочешь начать.")
+                    return "Школьный модуль скачан и включён. Он работает локально.\n" + (first_step or "Напиши, с чего хочешь начать.")
                 except Exception as error:
                     self.school_pending = False
                     self.school_pending_task = ""
                     self._remove_school_module()
-                    return "Не удалось скачать или запустить школьный модуль. Проверь интернет и попробуй ещё раз.\\n" + str(error)
+                    return "Не удалось скачать или запустить школьный модуль. Проверь интернет и попробуй ещё раз.\n" + str(error)
             if low in {"нет", "не надо", "отмена", "обычный режим"}:
                 self.school_pending = False
                 self.school_pending_task = ""
