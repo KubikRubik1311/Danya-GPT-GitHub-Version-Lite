@@ -1,6 +1,8 @@
+import tempfile
 import unittest
+from pathlib import Path
 
-from prepare_corpus import prepare_paragraphs, split_paragraphs
+from prepare_corpus import prepare_paragraphs, read_corpus_files, split_paragraphs
 
 
 class PrepareCorpusTests(unittest.TestCase):
@@ -21,6 +23,20 @@ class PrepareCorpusTests(unittest.TestCase):
         self.assertFalse(sets[0] & sets[2])
         self.assertFalse(sets[1] & sets[2])
         self.assertEqual(sum(map(len, sets)), len(paragraphs))
+
+    def test_reads_and_combines_multiple_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first.txt"
+            second = Path(directory) / "second.txt"
+            first.write_text("Первый исходный абзац.", encoding="utf-8")
+            second.write_text("Второй исходный абзац.", encoding="utf-8")
+            combined = read_corpus_files([first, second])
+            self.assertIn("Первый исходный абзац.", combined)
+            self.assertIn("Второй исходный абзац.", combined)
+
+    def test_missing_source_is_reported(self):
+        with self.assertRaises(FileNotFoundError):
+            read_corpus_files(["missing-corpus-file.txt"])
 
     def test_rejects_invalid_ratios(self):
         with self.assertRaises(ValueError):
