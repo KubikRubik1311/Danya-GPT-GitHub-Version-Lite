@@ -179,7 +179,7 @@ class DanyaGPT:
         raise ValueError("Поддерживаются TXT, MD, CSV, JSON, DOCX и PDF.")
 
     def _answer_from_document(self, question):
-        paragraphs = [part.strip() for part in re.split(r"\\n{1,}|(?<=[.!?])\\s+", self.document_context) if len(part.strip()) > 25]
+        paragraphs = [part.strip() for part in re.split(r"\n{1,}|(?<=[.!?])\\s+", self.document_context) if len(part.strip()) > 25]
         query_words = words(question) - {"что", "это", "как", "почему", "расскажи", "объясни", "документ", "файл"}
         ranked = sorted(((len(query_words & words(part)), part) for part in paragraphs), reverse=True)
         useful = [part for score, part in ranked[:4] if score > 0]
