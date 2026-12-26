@@ -9,7 +9,7 @@ import threading
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.6.0"
 MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
 
 
