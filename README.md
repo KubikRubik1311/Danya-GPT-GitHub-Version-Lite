@@ -68,9 +68,9 @@ GitHub Pages: https://kubikrubik1311.github.io/Danya-GPT-GitHub-Version-Lite/
 
 - `danya_core.py` — decoder-only Transformer; старые byte-checkpoint поддерживаются.
 - `bpe_tokenizer.py` — независимый от PyTorch byte-level BPE-токенизатор.
-- `train_core.py` — обучение модели на CPU или CUDA.
+- `train_core.py` — обучение модели на CPU или CUDA, атомарные checkpoint и продолжение обучения с `--resume` (включая состояние оптимизатора и токенизатор).
 - `generate_core.py` — локальная генерация после обучения.
 - `CORE_README.md` — инструкция по подготовке данных, обучению и запуску.
 - `tests/test_bpe_tokenizer.py` — тесты обратного преобразования BPE для кириллицы, латиницы, пробелов и пунктуации.
 
-Нужен Python 3.10+ и PyTorch. Подробности и команды — в [CORE_README.md](CORE_README.md). Веса модели и обучающие тексты не добавляются в GitHub автоматически.
+Нужен Python 3.10+ и PyTorch. Подробности, команды обучения и продолжения с checkpoint — в [CORE_README.md](CORE_README.md). Веса модели и обучающие тексты не добавляются в GitHub автоматически.
