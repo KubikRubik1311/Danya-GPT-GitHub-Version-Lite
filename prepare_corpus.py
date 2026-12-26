@@ -20,15 +20,12 @@ def prepare_paragraphs(raw_text, min_chars=20):
     if min_chars < 1:
         raise ValueError("min_chars должен быть положительным")
     chunks = re.split(r"\n\s*\n+", raw_text)
-    unique = []
-    seen = set()
-    duplicates = 0
-    too_short = 0
+    unique, seen = [], set()
+    duplicates = too_short = 0
     for chunk in chunks:
         paragraph = normalize_paragraph(chunk)
         if len(paragraph) < min_chars:
-            if paragraph:
-                too_short += 1
+            too_short += bool(paragraph)
             continue
         key = paragraph_key(paragraph)
         if key in seen:
@@ -37,6 +34,16 @@ def prepare_paragraphs(raw_text, min_chars=20):
         seen.add(key)
         unique.append(paragraph)
     return unique, {"duplicates": duplicates, "too_short": too_short}
+
+
+def read_corpus_files(paths):
+    parts = []
+    for item in paths:
+        source = Path(item)
+        if not source.is_file():
+            raise FileNotFoundError(f"Файл не найден: {source}")
+        parts.append(source.read_text(encoding="utf-8"))
+    return "\n\n".join(parts)
 
 
 def split_paragraphs(paragraphs, validation_ratio=0.05, test_ratio=0.05, seed=42):
@@ -80,20 +87,17 @@ def main():
     parser.add_argument("--test-ratio", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-
-    parts = []
-    for item in args.input:
-        source = Path(item)
-        if not source.is_file():
-            parser.error(f"Файл не найден: {source}")
-        parts.append(source.read_text(encoding="utf-8"))
-    raw = "\n\n".join(parts)
+    try:
+        raw = read_corpus_files(args.input)
+    except (OSError, UnicodeError) as error:
+        parser.error(str(error))
     paragraphs, stats = prepare_paragraphs(raw, args.min_chars)
     if len(paragraphs) < 3:
         parser.error("Нужно минимум три уникальных абзаца подходящей длины.")
-    splits = split_paragraphs(
-        paragraphs, args.validation_ratio, args.test_ratio, args.seed
-    )
+    try:
+        splits = split_paragraphs(paragraphs, args.validation_ratio, args.test_ratio, args.seed)
+    except ValueError as error:
+        parser.error(str(error))
     output = write_splits(splits, args.output_dir)
     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
     print(f"Исходных файлов: {len(args.input)}")
@@ -101,10 +105,9 @@ def main():
     print(f"Уникальных абзацев: {len(paragraphs)}")
     print(f"Удалено повторов: {stats['duplicates']}; коротких фрагментов: {stats['too_short']}")
     for name, items in splits.items():
-        chars = sum(len(item) for item in items)
-        print(f"{name}: {len(items)} абз., {chars} символов")
+        print(f"{name}: {len(items)} абз., {sum(map(len, items))} символов")
     print(f"Файлы сохранены в: {output.resolve()}")
-    print("Проверь лицензии, точность, приватность и отсутствие смысловых дубликатов перед обучением.")
+    print("Проверь лицензии, точность, приватность и смысловые дубликаты перед обучением.")
 
 
 if __name__ == "__main__":
