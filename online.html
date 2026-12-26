@@ -119,7 +119,7 @@ function generateMarkov(seed){
  if(!/[.!?]$/.test(result))result+=".";
  return result;
 }
-function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight}
+function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind});savedChat=savedChat.slice(-MAX_CHAT_MESSAGES);persistChat()}
 async async function searchWebAnswer(query){
  const clean=String(query||"").trim();
  if(!clean)return null;
@@ -178,7 +178,8 @@ if(!Object.keys(knowledge).length){addMessage("База знаний пока н
 const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей личной памяти записано:\n"+remembered,"bot");return}const several=multiMatch(q);if(several){saveContext(several[several.length-1]);addMessage("Нашёл несколько связанных понятий:\n\n"+several.map((m,i)=>(i+1)+". "+m.term+"\n"+m.definition).join("\n\n"),"bot");return}const match=bestMatch(q);if(match){saveContext(match);addMessage(match.term+"\n\n"+match.definition,"bot")}else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине. Можешь также сохранить личную заметку командой «запомни: ...».","bot")
 });
 
-try{localStorage.removeItem(CHAT_KEY)}catch(_){};document.getElementById("messages").replaceChildren();addMessage("Привет! Я Danya GPT Lite. Задай вопрос — я попробую найти информацию и объяснить её.","bot");
+const CHAT_RESET_KEY="danya_lite_chat_reset_v2";try{if(localStorage.getItem(CHAT_RESET_KEY)!=="done"){localStorage.removeItem(CHAT_KEY);localStorage.setItem(CHAT_RESET_KEY,"done")}}catch(_){};
+restoreChat();if(!savedChat.length)addMessage("Привет! Я Danya GPT Lite. Задай вопрос — я попробую найти информацию и объяснить её.","bot");
 restoreContext();
 loadKnowledge();
 if("serviceWorker" in navigator){
