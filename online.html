@@ -62,7 +62,7 @@ header{border-bottom:1px solid #8dbaff20;background:#080e1bd9;box-shadow:0 8px 3
 .theme-toggle{cursor:pointer}
 .hero{padding:38px 0 22px}
 .hero h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.6px;background:linear-gradient(100deg,#f3f7ff 12%,#a9caff 58%,#83e9dc);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
-.hero-subtitle{margin:0;color:#9eacc3;font-size:15px;max-width:650px}
+.hero-subtitle{margin:0;color:#9eacc3;font-size:15px;max-width:650px}.welcome-note{margin:13px 0 0;padding:13px 16px;max-width:760px;border-left:3px solid #72e8d8;border-radius:0 12px 12px 0;background:#12243a;color:#c5d8ee;font-size:14px}
 .quick-prompts{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 17px}
 .quick-prompt{border:1px solid #304762;background:#101d30;color:#c8dcf5;border-radius:999px;padding:8px 13px;font-size:12px;font-weight:700;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
 .quick-prompt:hover{background:#1b3450;border-color:#6b9bd0;transform:translateY(-1px)}
@@ -90,7 +90,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 [data-theme="light"] body{background:radial-gradient(ellipse at 12% 0%,#c9e2ff 0,transparent 38%),radial-gradient(ellipse at 92% 15%,#c9f3eb 0,transparent 34%),linear-gradient(180deg,#f4f8ff,#eaf1fa 75%);color:#17263a}
 [data-theme="light"] header{background:#f7faffdf;border-bottom-color:#b9cce2}
 [data-theme="light"] .hero h1{background:linear-gradient(100deg,#163d6b,#286da9 60%,#087f78);-webkit-background-clip:text;background-clip:text;color:transparent}
-[data-theme="light"] .hero-subtitle,[data-theme="light"] .foot{color:#60738d}
+[data-theme="light"] .hero-subtitle,[data-theme="light"] .foot{color:#60738d}[data-theme="light"] .welcome-note{background:#e8f2fb;color:#29445f}
 [data-theme="light"] .header-actions a,[data-theme="light"] .theme-toggle,[data-theme="light"] #install-app,[data-theme="light"] .quick-prompt{background:#fff;color:#29445f;border-color:#c7d6e7}
 [data-theme="light"] .quick-prompt:hover{background:#e8f2ff;border-color:#83a9d2}
 [data-theme="light"] .chat{background:linear-gradient(145deg,#fff,#f4f8fd);border-color:#c5d5e7;box-shadow:0 25px 70px #34516b20}
@@ -109,7 +109,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 @media(max-width:600px){
  .wrap{width:calc(100% - 20px)}
  .hero{padding:29px 0 18px}
- .hero-subtitle{font-size:13px;line-height:1.5}
+ .hero-subtitle{font-size:13px;line-height:1.5}.welcome-note{font-size:12px;padding:11px 12px}
  .quick-prompts{gap:7px;margin-bottom:13px}
  .quick-prompt{font-size:11px;padding:7px 10px}
  .chat{border-radius:19px}
@@ -127,7 +127,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 </style></head>
 <body>
 <header><div class="wrap top"><div class="brand"><img class="brand-icon" src="icon.svg" alt="">Danya GPT <span style="color:#8192ab;font-weight:600">Lite</span></div><div class="header-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему">☀ Светлая тема</button><button id="install-app" type="button" hidden>Установить</button><a href="index.html">На главную</a></div></div></header>
-<main class="wrap"><section class="hero"><h1>Чат с Danya GPT</h1><p class="hero-subtitle">Твой компактный ИИ-помощник для вопросов, поиска и новых идей.</p></section><nav class="quick-prompts" aria-label="Быстрые запросы"><button class="quick-prompt" type="button" data-prompt="Объясни простыми словами, что такое искусственный интеллект">Объясни понятие</button><button class="quick-prompt" type="button" data-prompt="Найди интересные научные открытия">Научные открытия</button><button class="quick-prompt" type="button" data-prompt="Помоги придумать идею для проекта">Идея для проекта</button></nav>
+<main class="wrap"><section class="hero"><h1>Чат с Danya GPT</h1><p class="hero-subtitle">Твой компактный ИИ-помощник для вопросов, поиска и новых идей.</p><p class="welcome-note">Привет! Это Danya GPT Lite. Напиши, что тебя интересует — я постараюсь найти полезную информацию и объяснить её понятным языком.</p></section><nav class="quick-prompts" aria-label="Быстрые запросы"><button class="quick-prompt" type="button" data-prompt="Объясни простыми словами, что такое искусственный интеллект">Объясни понятие</button><button class="quick-prompt" type="button" data-prompt="Найди интересные научные открытия">Научные открытия</button><button class="quick-prompt" type="button" data-prompt="Помоги придумать идею для проекта">Идея для проекта</button></nav>
 <section class="chat" aria-label="Чат Danya GPT"><div class="chat-head"><div class="chat-title"><span class="chat-title-mark">D</span><span>Danya GPT<div class="chat-status"><span class="chat-status-dot"></span>Готов к работе</div></span></div><button class="clear-button" id="clear-chat" type="button">Очистить чат</button></div><div class="messages" id="messages" aria-live="polite"><div class="msg bot">Привет! Задай вопрос — я поищу информацию в интернете и базе знаний.</div></div><form class="composer" id="form"><input id="question" autocomplete="off" placeholder="Напиши свой вопрос…" aria-label="Твой вопрос"><button id="send" type="submit">Отправить</button></form><details class="tools"><summary>Проверить собственную модель</summary><div class="tools-content"><button class="test-button" id="test-model" type="button">Запустить тест</button><span>Отдельный тест экспериментальной Transformer-модели без интернет-поиска.</span></div></details></section>
 <div class="foot">Danya GPT Lite · <a href="mailto:Danyahubsupport@gmail.com">Поддержка</a></div></main>
 <script src="browser_model.js?v=0.8.4"></script>
@@ -421,7 +421,7 @@ const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей ли�
 document.getElementById("test-model").addEventListener("click",async()=>{if(isSending)return;const input=document.getElementById("question"),sendButton=document.getElementById("send"),testButton=document.getElementById("test-model");const prompt=input.value.trim()||"Привет! Коротко расскажи, что ты умеешь.";isSending=true;sendButton.disabled=true;testButton.disabled=true;testButton.textContent="Модель думает…";try{addMessage("Тест собственной модели: "+prompt,"user");input.value="";const model=await loadBrowserModel();const answer=model.generate("Пользователь: "+prompt+"\nDanya GPT:",{maxNewTokens:96,temperature:.7,topK:30,topP:.9,repetitionPenalty:1.12});addMessage("Собственная Transformer-модель · шаг обучения: "+model.step+" · без интернет-поиска и базы понятий:\n\n"+(answer.trim()||"Модель не сгенерировала текст."),"bot")}catch(error){console.error("Ошибка теста собственной модели:",error);addMessage("Не удалось запустить собственную модель: "+(error.message||"неизвестная ошибка"),"bot")}finally{isSending=false;sendButton.disabled=false;testButton.disabled=false;testButton.textContent="Тест своей модели"}});
 try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&/^danya_lite_chat(?:_|$)/i.test(key))localStorage.removeItem(key)}localStorage.removeItem(CONTEXT_KEY)}catch(_){}
 savedChat=[];
-const chatBox=document.getElementById("messages");if(chatBox){chatBox.replaceChildren();const welcome=document.createElement("div");welcome.className="msg bot";welcome.textContent="Привет! Я Danya GPT Lite. Задай вопрос — я попробую найти информацию и объяснить её.";chatBox.append(welcome)}
+const chatBox=document.getElementById("messages");if(chatBox){chatBox.replaceChildren();const welcome=document.createElement("div");welcome.className="msg bot";welcome.textContent="";}
 restoreContext();
 loadKnowledge();
 if("serviceWorker" in navigator){
