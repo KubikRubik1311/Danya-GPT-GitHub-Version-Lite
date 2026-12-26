@@ -7,6 +7,8 @@ import re
 import webbrowser
 import threading
 import sys
+import shutil
+import subprocess
 import importlib.util
 import urllib.request
 import csv
@@ -171,11 +173,67 @@ class DanyaGPT:
             ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
             return "\n".join("".join(node.itertext()) for node in root.findall(".//w:p", ns))
         if suffix == ".pdf":
+            # Use an extractor already present on the computer; do not download or install anything.
+            errors = []
             try:
                 from pypdf import PdfReader
-            except ImportError as error:
-                raise ValueError("Для PDF нужен пакет pypdf. Установи его командой: python -m pip install pypdf") from error
-            return "\n".join(page.extract_text() or "" for page in PdfReader(str(path)).pages)
+                text = "\n".join(page.extract_text() or "" for page in PdfReader(str(path)).pages)
+                if text.strip():
+                    return text
+                errors.append("pypdf: в PDF нет извлекаемого текстового слоя")
+            except ImportError:
+                pass
+            except Exception as error:
+                errors.append("pypdf: " + str(error))
+
+            try:
+                import fitz
+                with fitz.open(str(path)) as document:
+                    text = "\n".join(page.get_text("text") for page in document)
+                if text.strip():
+                    return text
+                errors.append("PyMuPDF: в PDF нет извлекаемого текстового слоя")
+            except ImportError:
+                pass
+            except Exception as error:
+                errors.append("PyMuPDF: " + str(error))
+
+            try:
+                import pdfplumber
+                with pdfplumber.open(str(path)) as document:
+                    text = "\n".join(page.extract_text() or "" for page in document.pages)
+                if text.strip():
+                    return text
+                errors.append("pdfplumber: в PDF нет извлекаемого текстового слоя")
+            except ImportError:
+                pass
+            except Exception as error:
+                errors.append("pdfplumber: " + str(error))
+
+            pdftotext = shutil.which("pdftotext")
+            if pdftotext:
+                try:
+                    result = subprocess.run(
+                        [pdftotext, "-layout", str(path), "-"],
+                        capture_output=True, text=True, encoding="utf-8",
+                        errors="replace", timeout=30, check=True
+                    )
+                    if result.stdout.strip():
+                        return result.stdout
+                    errors.append("pdftotext: в PDF не найден текст")
+                except Exception as error:
+                    errors.append("pdftotext: " + str(error))
+
+            details = ("\n\nПодробности: " + "; ".join(errors)) if errors else ""
+            raise ValueError(
+                "Не удалось извлечь текст из PDF. Проводник и просмотрщик Windows "
+                "могут открывать PDF, но не предоставляют Danya GPT его текст напрямую. "
+                "Если на компьютере уже установлен pypdf, PyMuPDF, pdfplumber или "
+                "утилита pdftotext, программа попробует использовать их автоматически. "
+                "Для сканированного PDF требуется OCR — распознавание текста; "
+                "автоматическое OCR пока не подключено."
+                + details
+            )
         raise ValueError("Поддерживаются TXT, MD, CSV, JSON, DOCX и PDF.")
 
     def _answer_from_document(self, question):
