@@ -7,18 +7,18 @@ from pathlib import Path
 
 
 def normalize_paragraph(text):
-    text = text.replace("\\r\\n", "\\n").replace("\\r", "\\n")
-    lines = [re.sub(r"[ \\t]+", " ", line).strip() for line in text.splitlines()]
-    return "\\n".join(line for line in lines if line).strip()
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
+    return "\n".join(line for line in lines if line).strip()
 
 
 def paragraph_key(text):
-    return re.sub(r"\\s+", " ", text).casefold()
+    return re.sub(r"\s+", " ", text).casefold()
 
 
 def group_key(paragraph):
     """Keep question rewrites with the same assistant answer in one split."""
-    answers = re.findall(r"(?im)^Danya GPT:\\s*(.+)$", paragraph)
+    answers = re.findall(r"(?im)^Danya GPT:\s*(.+)$", paragraph)
     if answers:
         return "answer:" + paragraph_key(" ".join(answers))
     return "paragraph:" + paragraph_key(paragraph)
@@ -27,7 +27,7 @@ def group_key(paragraph):
 def prepare_paragraphs(raw_text, min_chars=20):
     if min_chars < 1:
         raise ValueError("min_chars должен быть положительным")
-    chunks = re.split(r"\\n\\s*\\n+", raw_text)
+    chunks = re.split(r"\n\s*\n+", raw_text)
     unique, seen = [], set()
     duplicates = too_short = 0
     for chunk in chunks:
@@ -51,7 +51,7 @@ def read_corpus_files(paths):
         if not source.is_file():
             raise FileNotFoundError(f"Файл не найден: {source}")
         parts.append(source.read_text(encoding="utf-8"))
-    return "\\n\\n".join(parts)
+    return "\n\n".join(parts)
 
 
 def split_paragraphs(paragraphs, validation_ratio=0.05, test_ratio=0.05, seed=42):
@@ -89,7 +89,7 @@ def write_splits(splits, output_dir):
     output.mkdir(parents=True, exist_ok=True)
     for name, paragraphs in splits.items():
         path = output / f"{name}.txt"
-        path.write_text("\\n\\n".join(paragraphs) + ("\\n" if paragraphs else ""), encoding="utf-8")
+        path.write_text("\n\n".join(paragraphs) + ("\n" if paragraphs else ""), encoding="utf-8")
     return output
 
 
