@@ -6,11 +6,17 @@ from urllib.parse import quote_plus
 import re
 import webbrowser
 import threading
+import sys
+import importlib.util
+import urllib.request
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
 
 APP_VERSION = "0.6.0"
 MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
+SCHOOL_MODULE_URL = "https://raw.githubusercontent.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite/main/school_mode.py"
+SCHOOL_MODULE_DIR = Path.home() / ".danya_gpt_lite" / "temporary_modules"
+SCHOOL_MODULE_FILE = SCHOOL_MODULE_DIR / "school_mode.py"
 
 
 def words(text):
@@ -36,6 +42,7 @@ class DanyaGPT:
         self.root.minsize(620, 460)
         self.knowledge = {}
         self.school_tutor = None
+        self.school_module = None
         self.school_pending = False
         self.school_pending_task = ""
         self._build_ui()
@@ -140,23 +147,68 @@ class DanyaGPT:
         opened = webbrowser.open_new_tab(url)
         self._say("Открыл результаты поиска в браузере. Я пока не читаю страницы автоматически." if opened else "Не получилось открыть браузер автоматически. Попробуй скопировать запрос: " + query, "bot")
 
+    def _install_school_module(self):
+        """Download the optional tutor only when the user explicitly activates it."""
+        SCHOOL_MODULE_DIR.mkdir(parents=True, exist_ok=True)
+        request = urllib.request.Request(
+            SCHOOL_MODULE_URL,
+            headers={"User-Agent": "Danya-GPT-Lite"}
+        )
+        with urllib.request.urlopen(request, timeout=20) as response:
+            source = response.read().decode("utf-8")
+        # Validate before saving so an HTTP error page cannot become a Python module.
+        compile(source, str(SCHOOL_MODULE_FILE), "exec")
+        temporary_file = SCHOOL_MODULE_FILE.with_suffix(".py.tmp")
+        temporary_file.write_text(source, encoding="utf-8")
+        temporary_file.replace(SCHOOL_MODULE_FILE)
+
+        spec = importlib.util.spec_from_file_location("_danya_school_mode", SCHOOL_MODULE_FILE)
+        if spec is None or spec.loader is None:
+            raise ImportError("Не удалось подготовить школьный модуль.")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            sys.modules.pop(spec.name, None)
+            self._remove_school_module()
+            raise
+        return module
+
+    def _remove_school_module(self):
+        """Unload the optional module and delete its downloaded source file."""
+        self.school_tutor = None
+        self.school_module = None
+        sys.modules.pop("_danya_school_mode", None)
+        try:
+            SCHOOL_MODULE_FILE.unlink(missing_ok=True)
+            if SCHOOL_MODULE_DIR.exists() and not any(SCHOOL_MODULE_DIR.iterdir()):
+                SCHOOL_MODULE_DIR.rmdir()
+        except OSError:
+            pass
+
+    def _uninstall_school_module(self):
+        self._remove_school_module()
+
     def answer(self, message):
         text = message.strip()
         low = text.lower().replace("ё", "е").strip(" .!?")
         if self.school_pending:
             if low in {"да", "ага", "конечно", "запускай", "включай", "давай"}:
                 try:
-                    from importlib import import_module
-                    module = import_module("school_mode")
+                    module = self._install_school_module()
+                    self.school_module = module
                     self.school_tutor = module.SchoolTutor()
                     self.school_tutor.active = True
                     self.school_pending = False
                     first_step = self.school_tutor.handle(self.school_pending_task)
                     self.school_pending_task = ""
-                    return "Школьный модуль установлен и включён.\n" + (first_step or "Напиши, с чего хочешь начать.")
+                    return "Школьный модуль скачан и включён. Он работает локально.\\n" + (first_step or "Напиши, с чего хочешь начать.")
                 except Exception as error:
                     self.school_pending = False
-                    return "Не удалось установить школьный модуль: " + str(error)
+                    self.school_pending_task = ""
+                    self._remove_school_module()
+                    return "Не удалось скачать или запустить школьный модуль. Проверь интернет и попробуй ещё раз.\\n" + str(error)
             if low in {"нет", "не надо", "отмена", "обычный режим"}:
                 self.school_pending = False
                 self.school_pending_task = ""
@@ -164,6 +216,8 @@ class DanyaGPT:
             return "Установить и запустить школьный модуль? Ответь «да» или «нет»."
         if self.school_tutor is not None:
             school_reply = self.school_tutor.handle(text)
+            if not self.school_tutor.active:
+                self._uninstall_school_module()
             if school_reply is not None:
                 return school_reply
         elif SchoolTaskDetector.looks_like_school_task(text):
