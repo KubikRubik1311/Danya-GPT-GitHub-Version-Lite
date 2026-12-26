@@ -107,6 +107,7 @@ def main():
     parser.add_argument("--validation-ratio", type=float, default=0.05)
     parser.add_argument("--test-ratio", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--max-variants-per-answer", type=int, default=3)
     args = parser.parse_args()
     try:
         raw = read_corpus_files(args.input)
@@ -116,7 +117,7 @@ def main():
     if len(paragraphs) < 3:
         parser.error("Нужно минимум три уникальных абзаца подходящей длины.")
     try:
-        splits = split_paragraphs(paragraphs, args.validation_ratio, args.test_ratio, args.seed)
+        splits = split_paragraphs(paragraphs, args.validation_ratio, args.test_ratio, args.seed, args.max_variants_per_answer)
     except ValueError as error:
         parser.error(str(error))
     output = write_splits(splits, args.output_dir)
