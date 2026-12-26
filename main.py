@@ -37,6 +37,7 @@ class DanyaGPT:
         self.knowledge = {}
         self.school_tutor = None
         self.school_pending = False
+        self.school_pending_task = ""
         self._build_ui()
         self._load_startup()
 
@@ -150,12 +151,15 @@ class DanyaGPT:
                     self.school_tutor = module.SchoolTutor()
                     self.school_tutor.active = True
                     self.school_pending = False
-                    return "Школьный модуль установлен и включён. Сначала напиши, что ты уже попробовал, или предложи первый шаг."
+                    first_step = self.school_tutor.handle(self.school_pending_task)
+                    self.school_pending_task = ""
+                    return "Школьный модуль установлен и включён.\\n" + (first_step or "Напиши, с чего хочешь начать.")
                 except Exception as error:
                     self.school_pending = False
                     return "Не удалось установить школьный модуль: " + str(error)
             if low in {"нет", "не надо", "отмена", "обычный режим"}:
                 self.school_pending = False
+                self.school_pending_task = ""
                 return "Хорошо, продолжаем в обычном режиме."
             return "Установить и запустить школьный модуль? Ответь «да» или «нет»."
         if self.school_tutor is not None:
