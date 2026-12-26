@@ -8,7 +8,6 @@ import webbrowser
 import threading
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
-from school_mode import SchoolTutor
 
 APP_VERSION = "0.6.0"
 MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
@@ -18,6 +17,17 @@ def words(text):
     return set(re.findall(r"[a-zа-яё0-9]+", text.lower()))
 
 
+class SchoolTaskDetector:
+    """Tiny built-in detector; the optional tutor module is imported only after consent."""
+    @staticmethod
+    def looks_like_school_task(message):
+        text = message.lower().replace("ё", "е")
+        math_signal = bool(re.search(r"\\d\\s*[+*/=xх-]\\s*\\d|\\b(реши|вычисли|найди значение|уравнение|дроб|процент|задач)", text))
+        school_words = ("объясни", "домашн", "упражнен", "номер ", "параграф", "правило", "формул", "задач", "пример")
+        subject_words = ("математ", "алгебр", "геометр", "истори", "русск", "физик", "хими", "биолог", "географ", "английск")
+        return math_signal or (any(w in text for w in school_words) and any(w in text for w in subject_words))
+
+
 class DanyaGPT:
     def __init__(self, root):
         self.root = root
@@ -25,7 +35,8 @@ class DanyaGPT:
         self.root.geometry("820x620")
         self.root.minsize(620, 460)
         self.knowledge = {}
-        self.school_tutor = SchoolTutor()
+        self.school_tutor = None
+        self.school_pending = False
         self._build_ui()
         self._load_startup()
 
@@ -130,10 +141,30 @@ class DanyaGPT:
 
     def answer(self, message):
         text = message.strip()
-        low = text.lower()
-        school_reply = self.school_tutor.handle(text)
-        if school_reply is not None:
-            return school_reply
+        low = text.lower().replace("ё", "е").strip(" .!?")
+        if self.school_pending:
+            if low in {"да", "ага", "конечно", "запускай", "включай", "давай"}:
+                try:
+                    from importlib import import_module
+                    module = import_module("school_mode")
+                    self.school_tutor = module.SchoolTutor()
+                    self.school_tutor.active = True
+                    self.school_pending = False
+                    return "Школьный модуль установлен и включён. Сначала напиши, что ты уже попробовал, или предложи первый шаг."
+                except Exception as error:
+                    self.school_pending = False
+                    return "Не удалось установить школьный модуль: " + str(error)
+            if low in {"нет", "не надо", "отмена", "обычный режим"}:
+                self.school_pending = False
+                return "Хорошо, продолжаем в обычном режиме."
+            return "Установить и запустить школьный модуль? Ответь «да» или «нет»."
+        if self.school_tutor is not None:
+            school_reply = self.school_tutor.handle(text)
+            if school_reply is not None:
+                return school_reply
+        elif SchoolTaskDetector.looks_like_school_task(text):
+            self.school_pending = True
+            return "Похоже, это школьное задание. Установить и запустить школьный модуль? Он будет добавлен только после твоего согласия."
         if not text:
             return
         if low in {"привет", "здравствуй", "здравствуйте", "хай", "ку"}:
