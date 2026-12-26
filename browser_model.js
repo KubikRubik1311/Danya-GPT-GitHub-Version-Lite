@@ -1,0 +1,23 @@
+/* Danya GPT: browser-side inference for the independently trained Transformer. */
+(function(){
+"use strict";
+function decode64(s){const raw=atob(s),buf=new ArrayBuffer(raw.length),view=new DataView(buf);for(let i=0;i<raw.length;i++)view.setUint8(i,raw.charCodeAt(i));const out=new Float32Array(raw.length/4);for(let i=0;i<out.length;i++)out[i]=view.getFloat32(i*4,true);return out}
+function erf(x){const sign=x<0?-1:1;x=Math.abs(x);const t=1/(1+0.3275911*x);const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return sign*y}
+class DanyaBrowserModel{
+ constructor(data){this.cfg=data.config;this.merges=data.tokenizer.merges||[];this.w={};for(const [k,v] of Object.entries(data.weights))this.w[k]=decode64(v.data);this.bytes=Array.from({length:256},(_,i)=>[i]);for(const [a,b] of this.merges)this.bytes.push(this.bytes[a].concat(this.bytes[b]));}
+ encode(s){let q=Array.from(new TextEncoder().encode(s));for(let r=0;r<this.merges.length;r++){const [a,b]=this.merges[r],n=[];for(let i=0;i<q.length;){if(i+1<q.length&&q[i]===a&&q[i+1]===b){n.push(256+r);i+=2}else n.push(q[i++])}q=n}return q}
+ decode(ids){const all=[];for(const id of ids)if(this.bytes[id])all.push(...this.bytes[id]);return new TextDecoder().decode(new Uint8Array(all))}
+ vec(name){return this.w[name]}
+ norm(x,prefix){const g=this.w[prefix+".weight"],b=this.w[prefix+".bias"];let mean=0;for(const v of x)mean+=v;mean/=x.length;let variance=0;for(const v of x)variance+=(v-mean)*(v-mean);variance/=x.length;const scale=1/Math.sqrt(variance+1e-5);return x.map((v,i)=>(v-mean)*scale*g[i]+b[i])}
+ linear(x,prefix,out){const w=this.w[prefix+".weight"],b=this.w[prefix+".bias"],rows=out,cols=x.length,y=new Array(rows);for(let r=0;r<rows;r++){let z=b?b[r]:0,off=r*cols;for(let c=0;c<cols;c++)z+=w[off+c]*x[c];y[r]=z}return y}
+ forward(ids){const c=this.cfg,T=ids.length,E=c.n_embd,H=c.n_head,D=E/H;let seq=ids.slice(-c.block_size),states=seq.map((id,pos)=>{const a=this.w["token_embedding.weight"],p=this.w["position_embedding.weight"],x=new Array(E);for(let j=0;j<E;j++)x[j]=a[id*E+j]+p[pos*E+j];return x});
+ for(let l=0;l<c.n_layer;l++){const pre=states.map(x=>this.norm(x,"blocks."+l+".ln1")),qkv=pre.map(x=>this.linear(x,"blocks."+l+".attn.qkv",3*E)),att=[];for(let t=0;t<seq.length;t++){const out=new Array(E).fill(0);for(let h=0;h<H;h++){const q=[],keys=[],vals=[];for(let d=0;d<D;d++)q.push(qkv[t][h*D+d]);const scores=[];let max=-Infinity;for(let s=0;s<=t;s++){const k=qkv[s].slice(E+h*D,E+(h+1)*D);let z=0;for(let d=0;d<D;d++)z+=q[d]*k[d];z/=Math.sqrt(D);scores.push(z);if(z>max)max=z}let sum=0;for(let s=0;s<scores.length;s++){scores[s]=Math.exp(scores[s]-max);sum+=scores[s]}for(let s=0;s<=t;s++){const v=qkv[s].slice(2*E+h*D,2*E+(h+1)*D),prob=scores[s]/sum;for(let d=0;d<D;d++)out[h*D+d]+=prob*v[d]}}att.push(out)}
+ states=states.map((x,t)=>{const p=this.linear(att[t],"blocks."+l+".attn.proj",E);return x.map((v,i)=>v+p[i])});
+ states=states.map(x=>{const n=this.norm(x,"blocks."+l+".ln2"),a=this.linear(n,"blocks."+l+".ff.0",4*E),g=a.map(v=>.5*v*(1+erf(v/Math.SQRT2))),b=this.linear(g,"blocks."+l+".ff.2",E);return x.map((v,i)=>v+b[i])});
+ }
+ const last=this.norm(states[states.length-1],"final_norm"),w=this.w["lm_head.weight"],logits=new Array(c.vocab_size);for(let r=0;r<c.vocab_size;r++){let z=0,off=r*E;for(let j=0;j<E;j++)z+=w[off+j]*last[j];logits[r]=z}return logits}
+ sample(logits,history,{temperature=.85,topK=40,topP=.9,repetitionPenalty=1.12}={}){const a=logits.map(x=>x/temperature);if(repetitionPenalty>1)for(const id of new Set(history.slice(-64)))if(id<a.length)a[id]=a[id]<0?a[id]*repetitionPenalty:a[id]/repetitionPenalty;let order=a.map((v,i)=>i).sort((x,y)=>a[y]-a[x]);if(topK>0)order=order.slice(0,topK);const max=a[order[0]],exps=order.map(i=>Math.exp(a[i]-max)),sum=exps.reduce((x,y)=>x+y,0);let keep=[],cum=0;for(let j=0;j<order.length;j++){keep.push([order[j],exps[j]/sum]);cum+=exps[j]/sum;if(cum>=topP&&keep.length>0)break}const total=keep.reduce((s,x)=>s+x[1],0);let r=Math.random()*total;for(const [id,p] of keep){r-=p;if(r<=0)return id}return keep[keep.length-1][0]}
+ generate(prompt,{maxNewTokens=80,...opts}={}){let ids=this.encode(prompt);if(!ids.length)ids=[32];const start=ids.length;for(let i=0;i<maxNewTokens;i++){const next=this.sample(this.forward(ids),ids,opts);ids.push(next);if(ids.length>this.cfg.block_size)ids=ids.slice(-this.cfg.block_size);if(ids.length>start+8&&[10,13].includes(next))break}return this.decode(ids.slice(start))}
+}
+window.DanyaBrowserModel=DanyaBrowserModel;
+})();
