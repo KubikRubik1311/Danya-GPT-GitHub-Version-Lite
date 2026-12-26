@@ -1,4 +1,4 @@
-const CACHE_NAME = "danya-gpt-mobile-v17";
+const CACHE_NAME = "danya-gpt-mobile-v18";
 const APP_FILES = [
   "./",
   "./index.html",
