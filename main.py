@@ -170,125 +170,42 @@ class DanyaGPT:
         self.root.destroy()
 
     def toggle_voice_input(self):
-        """Start or stop local Russian speech recognition without network access after setup."""
-        if self.voice_thread is not None and self.voice_thread.is_alive():
-            self.voice_stop_event.set()
-            self.voice_button.configure(text="Остановка…", state="disabled")
-            return
-        try:
-            import sounddevice  # noqa: F401
-            import vosk  # noqa: F401
-        except ImportError:
+        """Open Windows' built-in voice typing; speech is inserted into the focused entry."""
+        if sys.platform != "win32":
             messagebox.showinfo(
                 "Голосовой ввод",
-                "Для офлайн-распознавания один раз установи компоненты:\\n\\n"
-                "python -m pip install vosk sounddevice\\n\\n"
-                "Затем нажми «Голос» ещё раз. Русская модель (около 46 МБ) загрузится один раз и дальше будет работать без интернета."
+                "Эта кнопка использует системную диктовку Windows (Win + H). "
+                "На этой системе открой встроенную функцию диктовки вручную, "
+                "если она поддерживается."
             )
             return
-        self.voice_stop_event.clear()
-        while not self.voice_queue.empty():
-            try:
-                self.voice_queue.get_nowait()
-            except queue.Empty:
-                break
-        self.voice_button.configure(text="Загрузка…", state="disabled")
-        self.voice_thread = threading.Thread(target=self._voice_listen_worker, daemon=True)
-        self.voice_thread.start()
-
-    def _ensure_voice_model(self):
-        if VOICE_MODEL_DIR.is_dir() and (VOICE_MODEL_DIR / "conf").is_dir():
-            return
-        model_parent = VOICE_MODEL_DIR.parent
-        model_parent.mkdir(parents=True, exist_ok=True)
-        archive_path = model_parent / "vosk-model-small-ru-0.22.zip.part"
-        self.root.after(0, lambda: self._say("Первый запуск голосового ввода: загружаю русскую модель (примерно 46 МБ). Это потребуется только один раз.", "bot"))
-        digest = hashlib.sha256()
-        request = urllib.request.Request(VOICE_MODEL_URL, headers={"User-Agent": "Danya-GPT-Lite"})
         try:
-            with urllib.request.urlopen(request, timeout=30) as response, archive_path.open("wb") as target:
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    target.write(chunk)
-                    digest.update(chunk)
-            if digest.hexdigest() != VOICE_MODEL_SHA256:
-                raise ValueError("Контрольная сумма голосовой модели не совпала.")
-            with zipfile.ZipFile(archive_path) as archive:
-                root = model_parent.resolve()
-                for member in archive.infolist():
-                    destination = (model_parent / member.filename).resolve()
-                    if destination != root and root not in destination.parents:
-                        raise ValueError("Архив содержит недопустимый путь.")
-                archive.extractall(model_parent)
-            if not (VOICE_MODEL_DIR / "conf").is_dir():
-                raise RuntimeError("В архиве не найдена папка модели.")
-        finally:
-            archive_path.unlink(missing_ok=True)
-
-    def _voice_listen_worker(self):
-        try:
-            import sounddevice as sd
-            from vosk import Model, KaldiRecognizer
-            self._ensure_voice_model()
-            if self.voice_stop_event.is_set():
-                return
-            model = Model(str(VOICE_MODEL_DIR))
-            recognizer = KaldiRecognizer(model, 16000)
-            self.root.after(0, lambda: self._voice_status("Слушаю… нажми «Остановить», когда закончишь."))
-            audio_queue = queue.Queue()
-
-            def audio_callback(indata, frames, time_info, status):
-                if status:
-                    pass
-                audio_queue.put(bytes(indata))
-
-            chunks = []
-            with sd.RawInputStream(samplerate=16000, blocksize=8000, dtype="int16", channels=1, callback=audio_callback):
-                while not self.voice_stop_event.is_set():
-                    try:
-                        data = audio_queue.get(timeout=0.2)
-                    except queue.Empty:
-                        continue
-                    if recognizer.AcceptWaveform(data):
-                        result = json.loads(recognizer.Result())
-                        if result.get("text"):
-                            chunks.append(result["text"])
-                final_result = json.loads(recognizer.FinalResult())
-                if final_result.get("text"):
-                    chunks.append(final_result["text"])
-            transcript = " ".join(chunks).strip()
-            self.root.after(0, lambda value=transcript: self._apply_voice_text(value))
-        except Exception as error:
-            message = str(error)
-            self.root.after(0, lambda value=message: self._voice_failed(value))
-        finally:
-            self.root.after(0, self._voice_reset_button)
-
-    def _voice_status(self, message):
-        self.voice_button.configure(text="■ Остановить", state="normal")
-        self._say(message, "bot")
-
-    def _apply_voice_text(self, transcript):
-        if transcript:
-            current = self.entry.get().strip()
-            self.entry.delete(0, "end")
-            self.entry.insert(0, (current + " " if current else "") + transcript)
             self.entry.focus_set()
-            self._say("Распознано: " + transcript, "bot")
-        else:
-            self._say("Речь не распознана. Попробуй сказать ещё раз.", "bot")
+            self.root.after(150, self._open_windows_dictation)
+        except tk.TclError as error:
+            messagebox.showwarning("Голосовой ввод", str(error))
 
-    def _voice_failed(self, error):
-        self._say("Не удалось запустить офлайн-голосовой ввод: " + error, "bot")
-        messagebox.showwarning(
-            "Голосовой ввод",
-            "Проверь, подключён ли микрофон и разрешён ли доступ к нему.\\n\\n" + error
-        )
-
-    def _voice_reset_button(self):
-        self.voice_button.configure(text="🎙 Голос", state="normal")
+    def _open_windows_dictation(self):
+        """Send the native Win+H shortcut so Windows types recognized speech into Entry."""
+        if not self.root.winfo_exists():
+            return
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            vk_lwin = 0x5B
+            vk_h = 0x48
+            key_up = 0x0002
+            user32.keybd_event(vk_lwin, 0, 0, 0)
+            user32.keybd_event(vk_h, 0, 0, 0)
+            user32.keybd_event(vk_h, 0, key_up, 0)
+            user32.keybd_event(vk_lwin, 0, key_up, 0)
+            self._say(
+                "Открыта системная диктовка Windows. Говори — Windows сама вставит "
+                "распознанный текст в поле ввода. Запрос не отправляется автоматически.",
+                "bot"
+            )
+        except Exception as error:
+            self._say("Не удалось открыть диктовку Windows: " + str(error), "bot")
 
     def _install_school_module(self):
         """Download the optional tutor only when the user explicitly activates it."""
