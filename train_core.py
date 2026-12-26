@@ -110,10 +110,10 @@ def main():
     p.add_argument("--steps", type=int, default=2000,
                    help="Количество новых шагов обучения (при --resume добавляются к сохранённому шагу)")
     p.add_argument("--batch-size", type=int, default=8)
-    p.add_argument("--block-size", type=int, default=128)
-    p.add_argument("--layers", type=int, default=2)
-    p.add_argument("--heads", type=int, default=4)
-    p.add_argument("--width", type=int, default=64)
+    p.add_argument("--block-size", type=int, default=None)
+    p.add_argument("--layers", type=int, default=None)
+    p.add_argument("--heads", type=int, default=None)
+    p.add_argument("--width", type=int, default=None)
     p.add_argument("--lr", type=float, default=3e-4)
     p.add_argument("--eval-every", type=int, default=200)
     p.add_argument("--checkpoint-every", type=int, default=200,
@@ -122,9 +122,12 @@ def main():
     p.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     args = p.parse_args()
 
-    if min(args.steps, args.batch_size, args.block_size, args.eval_every,
-           args.checkpoint_every) < 1:
-        p.error("steps, batch-size, block-size, eval-every и checkpoint-every должны быть положительными")
+    if min(args.steps, args.batch_size, args.eval_every, args.checkpoint_every) < 1:
+        p.error("steps, batch-size, eval-every и checkpoint-every должны быть положительными")
+    for name in ("block_size", "layers", "heads", "width"):
+        value = getattr(args, name)
+        if value is not None and value < 1:
+            p.error(f"--{name.replace(chr(95), chr(45))} должен быть положительным")
     if args.lr <= 0:
         p.error("--lr должен быть больше нуля")
     if args.device == "cuda" and not torch.cuda.is_available():
@@ -157,7 +160,7 @@ def main():
         tokenizer = tokenizer_from_dict(checkpoint["tokenizer"])
         cfg = GPTConfig(**checkpoint["config"])
         cfg.validate()
-        if args.block_size != 128 and args.block_size != cfg.block_size:
+        if args.block_size is not None and args.block_size != cfg.block_size:
             p.error(f"block_size в checkpoint равен {cfg.block_size}; нельзя продолжить с --block-size {args.block_size}.")
         model = DanyaGPT(cfg).to(device)
         model.load_state_dict(checkpoint["model_state"])
@@ -176,8 +179,8 @@ def main():
         torch.manual_seed(args.seed)
         tokenizer = BPETokenizer.train(raw, args.vocab_size, args.min_frequency)
         cfg = GPTConfig(
-            vocab_size=tokenizer.vocab_size, block_size=args.block_size,
-            n_layer=args.layers, n_head=args.heads, n_embd=args.width
+            vocab_size=tokenizer.vocab_size, block_size=args.block_size or 128,
+            n_layer=args.layers or 2, n_head=args.heads or 4, n_embd=args.width or 64
         )
         cfg.validate()
         model = DanyaGPT(cfg).to(device)
