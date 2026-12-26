@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import quote_plus
@@ -9,6 +9,10 @@ import threading
 import sys
 import importlib.util
 import urllib.request
+import csv
+import json
+import zipfile
+import xml.etree.ElementTree as ET
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
 
@@ -45,6 +49,8 @@ class DanyaGPT:
         self.school_module = None
         self.school_pending = False
         self.school_pending_task = ""
+        self.document_context = ""
+        self.last_context = None
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._load_startup()
@@ -77,6 +83,7 @@ class DanyaGPT:
         self.entry.bind("<Return>", lambda event: self.send())
         self.voice_button = ttk.Button(bottom, text="🎙 Голос", command=self.toggle_voice_input)
         self.voice_button.pack(side="left", padx=(8, 0))
+        ttk.Button(bottom, text="📎 Файл", command=self.attach_file).pack(side="left", padx=(8, 0))
         ttk.Button(bottom, text="Отправить", command=self.send).pack(side="left", padx=(8, 0))
         controls = ttk.Frame(self.root, padding=(14, 0, 14, 8))
         controls.pack(fill="x")
@@ -135,6 +142,50 @@ class DanyaGPT:
         with MEMORY_FILE.open("a", encoding="utf-8") as file:
             file.write(f"[{datetime.now():%Y-%m-%d %H:%M}] {note}\n")
         return "Сохранил заметку на этом устройстве."
+
+    def attach_file(self):
+        path = filedialog.askopenfilename(
+            title="Выбери документ",
+            filetypes=[("Документы", "*.txt *.md *.csv *.json *.docx *.pdf"),
+                       ("Все файлы", "*.*")]
+        )
+        if not path:
+            return
+        try:
+            content = self._read_document(Path(path))
+            if not content.strip():
+                raise ValueError("В документе не найден текст.")
+            self.document_context = content[:100000]
+            self._say(f"Документ «{Path(path).name}» загружен. Я буду учитывать его текст в следующих вопросах. Чтобы заменить документ, прикрепи другой файл.", "bot")
+        except Exception as error:
+            messagebox.showerror("Не удалось прочитать файл", str(error))
+
+    @staticmethod
+    def _read_document(path):
+        suffix = path.suffix.lower()
+        if suffix in {".txt", ".md", ".csv", ".json"}:
+            return path.read_text(encoding="utf-8-sig")
+        if suffix == ".docx":
+            with zipfile.ZipFile(path) as archive:
+                root = ET.fromstring(archive.read("word/document.xml"))
+            ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+            return "\\n".join("".join(node.itertext()) for node in root.findall(".//w:p", ns))
+        if suffix == ".pdf":
+            try:
+                from pypdf import PdfReader
+            except ImportError as error:
+                raise ValueError("Для PDF нужен пакет pypdf. Установи его командой: python -m pip install pypdf") from error
+            return "\\n".join(page.extract_text() or "" for page in PdfReader(str(path)).pages)
+        raise ValueError("Поддерживаются TXT, MD, CSV, JSON, DOCX и PDF.")
+
+    def _answer_from_document(self, question):
+        paragraphs = [part.strip() for part in re.split(r"\\n{1,}|(?<=[.!?])\\s+", self.document_context) if len(part.strip()) > 25]
+        query_words = words(question) - {"что", "это", "как", "почему", "расскажи", "объясни", "документ", "файл"}
+        ranked = sorted(((len(query_words & words(part)), part) for part in paragraphs), reverse=True)
+        useful = [part for score, part in ranked[:4] if score > 0]
+        if useful:
+            return "Вот подходящие фрагменты из прикреплённого документа (это поиск по тексту, а не полноценное понимание документа):\\n\\n" + "\\n\\n".join(useful)
+        return "Я не нашёл в документе фрагмент, связанный с вопросом. Попробуй указать термин или точнее сформулировать запрос."
 
     def show_notes(self):
         notes = self._memory()
@@ -273,6 +324,12 @@ class DanyaGPT:
             return "Похоже, это школьное задание. Установить и запустить школьный модуль? Он будет добавлен только после твоего согласия."
         if not text:
             return
+        if self.document_context and not low.startswith(("запомни:", "сохрани:", "поиск:")):
+            if low in {"забудь документ", "закрой документ", "убери файл"}:
+                self.document_context = ""
+                return "Текст документа удалён из контекста."
+            if len(words(text)) > 1 or any(w in low for w in ("документ", "файл", "текст", "найди", "объясни", "выпиши")):
+                return self._answer_from_document(text)
         if low in {"привет", "здравствуй", "здравствуйте", "хай", "ку"}:
             return "Привет! Что будем искать?"
         if low in {"помощь", "что умеешь", "команды", "help"}:
