@@ -4,3 +4,5 @@
 UTF-8-safe generation and larger training run: 1000 steps, 3 layers, width 64, context 128.
 
 expanded-dialogues-2000
+
+independent-validation-set
