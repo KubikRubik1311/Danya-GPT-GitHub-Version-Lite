@@ -58,7 +58,7 @@ jobs:
         with:
           name: danya-gpt-checkpoint
           path: resume
-          run-id: ${{ inputs.resume_run_id || '51960322588' }}
+          run-id: ${{ inputs.resume_run_id || '51961278871' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Train from scratch
