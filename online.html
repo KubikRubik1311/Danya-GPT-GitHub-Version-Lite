@@ -243,12 +243,22 @@ async function searchWebAnswer(query){
   }
  ];
  const settled=await Promise.allSettled(providers.map(provider=>provider()));
- const results=[];
- for(const group of settled)if(group.status==="fulfilled")for(const item of group.value){
-  const key=item.title.toLocaleLowerCase();
-  if(!results.some(existing=>existing.title.toLocaleLowerCase()===key))results.push(item);
+ const groups=settled.map(group=>group.status==="fulfilled"?group.value:[]);
+ const results=[],seen=new Set();
+ // Round-robin across providers so Wikipedia cannot crowd out every other source.
+ for(let index=0;results.length<8;index++){
+  let added=false;
+  for(const group of groups){
+   const item=group[index];
+   if(!item)continue;
+   const key=item.title.toLocaleLowerCase();
+   if(seen.has(key))continue;
+   seen.add(key);results.push(item);added=true;
+   if(results.length>=8)break;
+  }
+  if(!added&&groups.every(group=>index>=group.length))break;
  }
- return results.slice(0,8);
+ return results;
 }
 function addSearchResults(results,query){
  const box=document.getElementById("messages");
