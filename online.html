@@ -60,6 +60,7 @@ header{border-bottom:1px solid #8dbaff20;background:#080e1bd9;box-shadow:0 8px 3
 .header-actions a,.theme-toggle,#install-app{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border:1px solid #344963;border-radius:12px;background:#111e31;color:#c9dcf5;font-size:13px;font-weight:700}
 .header-actions a:hover,.theme-toggle:hover,#install-app:hover{background:#1b304b;text-decoration:none;border-color:#648ab8}
 .theme-toggle{cursor:pointer}
+.text-size{min-height:38px;padding:7px 9px;border:1px solid #344963;border-radius:12px;background:#111e31;color:#c9dcf5;font-size:12px}
 .hero{padding:38px 0 22px}
 .hero h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.6px;background:linear-gradient(100deg,#f3f7ff 12%,#a9caff 58%,#83e9dc);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
 .hero-subtitle{margin:0;color:#9eacc3;font-size:15px;max-width:650px}.welcome-note{margin:13px 0 0;padding:13px 16px;max-width:760px;border-left:3px solid #72e8d8;border-radius:0 12px 12px 0;background:#12243a;color:#c5d8ee;font-size:14px}
@@ -74,7 +75,7 @@ header{border-bottom:1px solid #8dbaff20;background:#080e1bd9;box-shadow:0 8px 3
 .chat-status-dot{width:7px;height:7px;border-radius:50%;background:#63dfb6;box-shadow:0 0 12px #63dfb688}
 .clear-button{padding:8px 12px;border-radius:11px;background:#17263b;border-color:#344c69;font-size:12px}
 .messages{height:min(62vh,650px);height:min(62dvh,650px);min-height:360px;padding:25px clamp(16px,4vw,34px);gap:17px}
-.msg{max-width:min(84%,720px);padding:14px 17px;border-radius:19px;font-size:14px;line-height:1.68;box-shadow:0 7px 22px #00000014}
+.msg{max-width:min(84%,720px);padding:14px 17px;border-radius:19px;font-size:var(--chat-font-size,14px);line-height:1.68;box-shadow:0 7px 22px #00000014}
 .bot{background:linear-gradient(145deg,#1b2b42,#172438);border-color:#344a67;border-bottom-left-radius:7px}
 .user{background:linear-gradient(130deg,#285783,#1c4268);border-color:#4676a4;border-bottom-right-radius:7px}
 .composer{padding:16px;border-top:1px solid #8dbaff1b;background:#0a1322;gap:11px}
@@ -85,6 +86,12 @@ input:focus{border-color:#8dbaff;box-shadow:0 0 0 4px #8dbaff20,0 8px 25px #0002
 .tools summary{padding:13px 2px}
 .foot{padding:16px 3px 30px}
 #install-app[hidden]{display:none}
+.msg-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid #ffffff18}
+.msg-action{border:1px solid #405572;background:#142238;color:#bcd0e8;border-radius:8px;padding:5px 8px;font-size:11px;cursor:pointer}
+.msg-action:hover{border-color:#72e8d8;color:#fff}
+.msg-action[aria-pressed="true"]{border-color:#72e8d8;color:#72e8d8;background:#153b3a}
+[data-theme="light"] .msg-action{background:#fff;color:#35516f;border-color:#cbd9e8}
+[data-theme="light"] .text-size{background:#fff;color:#29445f;border-color:#c7d6e7}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid #72e8d8;outline-offset:3px}
 [data-theme="light"]{color-scheme:light;--text:#17263a;--muted:#61738d;--blue:#245d9e;--mint:#087f78;--shadow:0 24px 70px #26405a20}
 [data-theme="light"] body{background:radial-gradient(ellipse at 12% 0%,#c9e2ff 0,transparent 38%),radial-gradient(ellipse at 92% 15%,#c9f3eb 0,transparent 34%),linear-gradient(180deg,#f4f8ff,#eaf1fa 75%);color:#17263a}
@@ -126,7 +133,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 
 </style></head>
 <body>
-<header><div class="wrap top"><div class="brand"><img class="brand-icon" src="icon.svg" alt="">Danya GPT <span style="color:#8192ab;font-weight:600">Lite</span></div><div class="header-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему">☀ Светлая тема</button><button id="install-app" type="button" hidden>Установить</button><a href="index.html">На главную</a></div></div></header>
+<header><div class="wrap top"><div class="brand"><img class="brand-icon" src="icon.svg" alt="">Danya GPT <span style="color:#8192ab;font-weight:600">Lite</span></div><div class="header-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему">☀ Светлая тема</button><select class="text-size" id="text-size" aria-label="Размер текста"><option value="14">Текст: обычный</option><option value="16">Текст: крупный</option><option value="18">Текст: очень крупный</option></select><button id="install-app" type="button" hidden>Установить</button><a href="index.html">На главную</a></div></div></header>
 <main class="wrap"><section class="hero"><h1>Чат с Danya GPT</h1><p class="hero-subtitle">Твой компактный ИИ-помощник для вопросов, поиска и новых идей.</p><p class="welcome-note">Привет! Это Danya GPT Lite. Напиши, что тебя интересует — я постараюсь найти полезную информацию и объяснить её понятным языком.</p></section><nav class="quick-prompts" aria-label="Быстрые запросы"><button class="quick-prompt" type="button" data-prompt="Объясни простыми словами, что такое искусственный интеллект">Объясни понятие</button><button class="quick-prompt" type="button" data-prompt="Найди интересные научные открытия">Научные открытия</button><button class="quick-prompt" type="button" data-prompt="Помоги придумать идею для проекта">Идея для проекта</button></nav>
 <section class="chat" aria-label="Чат Danya GPT"><div class="chat-head"><div class="chat-title"><span class="chat-title-mark">D</span><span>Danya GPT<div class="chat-status"><span class="chat-status-dot"></span>Готов к работе</div></span></div><button class="clear-button" id="clear-chat" type="button">Очистить чат</button></div><div class="messages" id="messages" aria-live="polite"></div><form class="composer" id="form"><input id="question" autocomplete="off" placeholder="Напиши свой вопрос…" aria-label="Твой вопрос"><button id="send" type="submit">Отправить</button></form><details class="tools"><summary>Проверить собственную модель</summary><div class="tools-content"><button class="test-button" id="test-model" type="button">Запустить тест</button><span>Отдельный тест экспериментальной Transformer-модели без интернет-поиска.</span></div></details></section>
 <div class="foot">Danya GPT Lite · <a href="mailto:Danyahubsupport@gmail.com">Поддержка</a></div></main>
@@ -230,7 +237,10 @@ function generateMarkov(seed){
  if(!/[.!?]$/.test(result))result+=".";
  return result;
 }
-function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind})}
+function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;const body=document.createElement("div");body.className="msg-body";body.textContent=text;el.append(body);if(kind==="bot"){const actions=document.createElement("div");actions.className="msg-actions";const copy=document.createElement("button");copy.type="button";copy.className="msg-action";copy.textContent="Копировать";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(String(text));copy.textContent="Скопировано";setTimeout(()=>copy.textContent="Копировать",1400)}catch(_){copy.textContent="Не удалось скопировать"}});actions.append(copy);for(const [value,label] of [["up","Полезно"],["down","Не помогло"]]){const rate=document.createElement("button");rate.type="button";rate.className="msg-action";rate.textContent=label;rate.setAttribute("aria-pressed","false");rate.addEventListener("click",()=>saveAnswerFeedback(text,value,rate,actions));actions.append(rate)}el.append(actions)}const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind})}
+const FEEDBACK_KEY="danya_lite_feedback_v1";
+function saveAnswerFeedback(answer,rating,button,actions){let items=[];try{items=JSON.parse(localStorage.getItem(FEEDBACK_KEY)||"[]");if(!Array.isArray(items))items=[]}catch(_){}items.push({answer:String(answer).slice(0,2000),rating,at:Date.now()});items=items.slice(-300);try{localStorage.setItem(FEEDBACK_KEY,JSON.stringify(items))}catch(_){}actions.querySelectorAll("button").forEach(b=>{if(b!==actions.firstElementChild){b.disabled=true;b.setAttribute("aria-pressed",String(b===button))}});const note=document.createElement("span");note.textContent=rating==="up"?"Спасибо! Ответ отмечен как полезный.":"Спасибо! Отзыв сохранён для улучшения Lite.";note.style.cssText="font-size:11px;color:var(--muted);align-self:center";actions.append(note)}
+
 
 const WEATHER_CODES={0:"ясно",1:"преимущественно ясно",2:"переменная облачность",3:"пасмурно",45:"туман",48:"изморозевый туман",51:"слабая морось",53:"умеренная морось",55:"сильная морось",61:"небольшой дождь",63:"умеренный дождь",65:"сильный дождь",71:"небольшой снег",73:"умеренный снег",75:"сильный снег",80:"ливневый дождь",81:"сильные ливни",82:"очень сильные ливни",95:"гроза",96:"гроза с небольшим градом",99:"гроза с сильным градом"};
 async function utilityAnswer(query){
@@ -378,9 +388,7 @@ function addSearchResults(results,query){
  savedChat.push({text:"Результаты интернет-поиска: "+query,kind:"bot"});
 }
 async function answerWithSearch(query){
- const results=await searchWebAnswer(query);
- if(results&&results.length){addSearchResults(results,query);return true}
- return false;
+ const status=document.querySelector(".chat-status");const previous=status?status.innerHTML:"";if(status)status.innerHTML='<span class="chat-status-dot"></span>Ищу в интернете…';try{const results=await searchWebAnswer(query);if(results&&results.length){addSearchResults(results,query);return true}return false}finally{if(status)status.innerHTML=previous||'<span class="chat-status-dot"></span>Готов к работе'}
 }
 async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.12");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.12");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая"); }catch(e){knowledge=FALLBACK_KNOWLEDGE;console.warn("Используется встроенная резервная база",e)}}
 function smallTalkReply(message){
@@ -454,6 +462,7 @@ let installPrompt;const installButton=document.getElementById("install-app");win
  let savedTheme="dark";
  try{savedTheme=localStorage.getItem("danya_lite_theme")||"dark"}catch(_){}
  applyTheme(savedTheme);
+ const sizeSelect=document.getElementById("text-size");let savedSize="14";try{savedSize=localStorage.getItem("danya_lite_text_size")||"14"}catch(_){}if(sizeSelect){sizeSelect.value=["14","16","18"].includes(savedSize)?savedSize:"14";document.documentElement.style.setProperty("--chat-font-size",sizeSelect.value+"px");sizeSelect.addEventListener("change",()=>{document.documentElement.style.setProperty("--chat-font-size",sizeSelect.value+"px");try{localStorage.setItem("danya_lite_text_size",sizeSelect.value)}catch(_){}})}
  toggle?.addEventListener("click",()=>{
   const next=root.getAttribute("data-theme")==="light"?"dark":"light";
   applyTheme(next);
