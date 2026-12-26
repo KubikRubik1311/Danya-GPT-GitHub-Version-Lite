@@ -1,0 +1,83 @@
+name: Train Danya GPT Core
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Количество дополнительных шагов обучения"
+        required: true
+        default: "300"
+        type: choice
+        options:
+          - "100"
+          - "300"
+          - "500"
+          - "1000"
+      resume_run_id:
+        description: "Необязательно: ID предыдущего успешного запуска для продолжения обучения"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: danya-gpt-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Prepare training corpus
+        run: |
+          python prepare_corpus.py --input data/train.txt data/instruction_train.txt --output-dir data/prepared
+
+      - name: Download previous checkpoint when resuming
+        if: ${{ inputs.resume_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: danya-gpt-checkpoint
+          path: resume
+          run-id: ${{ inputs.resume_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Train from scratch
+        if: ${{ inputs.resume_run_id == '' }}
+        run: |
+          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps }} --block-size 64 --batch-size 2 --width 32 --heads 4 --layers 2 --vocab-size 512 --eval-every 100 --checkpoint-every 100 --device cpu
+
+      - name: Continue training from checkpoint
+        if: ${{ inputs.resume_run_id != '' }}
+        run: |
+          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --resume resume/danya_gpt_core.pt --steps ${{ inputs.steps }} --batch-size 2 --eval-every 100 --checkpoint-every 100 --device cpu
+
+      - name: Evaluate model
+        run: |
+          python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/validation.txt --device cpu | tee evaluation.txt
+
+      - name: Save model checkpoint and evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: danya-gpt-checkpoint
+          path: |
+            danya_gpt_core.pt
+            data/tokenizer.json
+            evaluation.txt
+          if-no-files-found: error
+          retention-days: 30
