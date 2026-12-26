@@ -111,16 +111,48 @@ class DanyaGPT(nn.Module):
             loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
         return logits, loss
     @torch.no_grad()
-    def generate(self, input_ids, max_new_tokens=250, temperature=0.8, top_k=40):
+    def generate(self, input_ids, max_new_tokens=250, temperature=0.8, top_k=40,
+                 top_p=0.9, repetition_penalty=1.12, repeat_window=64):
         if temperature <= 0:
             raise ValueError("temperature должна быть больше нуля")
+        if not 0 < top_p <= 1:
+            raise ValueError("top_p должен быть в диапазоне (0, 1]")
+        if repetition_penalty < 1:
+            raise ValueError("repetition_penalty должен быть не меньше 1")
+        if repeat_window < 0:
+            raise ValueError("repeat_window не может быть отрицательным")
         self.eval()
         for _ in range(max_new_tokens):
             logits, _ = self(input_ids[:, -self.config.block_size:])
             logits = logits[:, -1, :] / temperature
+
+            # Снижаем вероятность токенов, которые недавно уже встречались.
+            if repetition_penalty > 1 and repeat_window:
+                recent = input_ids[:, -repeat_window:]
+                for batch_index in range(input_ids.size(0)):
+                    used = torch.unique(recent[batch_index])
+                    values = logits[batch_index, used]
+                    logits[batch_index, used] = torch.where(
+                        values < 0, values * repetition_penalty,
+                        values / repetition_penalty
+                    )
+
+            # Сначала ограничиваем выбор top-k кандидатами.
             if top_k and 0 < top_k < logits.size(-1):
                 cutoff = torch.topk(logits, top_k, dim=-1).values[:, [-1]]
                 logits = logits.masked_fill(logits < cutoff, float("-inf"))
+
+            # Затем оставляем минимальный набор токенов с суммарной вероятностью top_p.
+            if top_p < 1:
+                sorted_logits, sorted_indices = torch.sort(logits, descending=True, dim=-1)
+                sorted_probs = F.softmax(sorted_logits, dim=-1)
+                cumulative = torch.cumsum(sorted_probs, dim=-1)
+                remove = cumulative > top_p
+                remove[..., 1:] = remove[..., :-1].clone()
+                remove[..., 0] = False
+                remove_indices = torch.zeros_like(remove).scatter(1, sorted_indices, remove)
+                logits = logits.masked_fill(remove_indices, float("-inf"))
+
             next_id = torch.multinomial(F.softmax(logits, dim=-1), num_samples=1)
             input_ids = torch.cat((input_ids, next_id), dim=1)
         return input_ids
