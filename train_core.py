@@ -13,24 +13,70 @@ import torch
 from danya_core import DanyaGPT, GPTConfig, tokenizer_from_dict, BPETokenizer
 
 
-def batch(data, batch_size, block_size, device):
+def encode_dialogue_corpus(raw, tokenizer):
+    """Encode dialogue turns and train the loss only on assistant answer tokens."""
+    import re
+
+    token_ids = []
+    loss_mask = []
+    paragraphs = re.split(r"\n\s*\n+", raw)
+    for paragraph in paragraphs:
+        paragraph = paragraph.strip()
+        if not paragraph:
+            continue
+        match = re.search(r"(?m)^Danya GPT:\s*", paragraph)
+        if not match:
+            continue
+        prompt_ids = tokenizer.encode(paragraph[:match.end()])
+        answer = paragraph[match.end():].strip()
+        if not answer:
+            continue
+        answer_ids = tokenizer.encode(answer)
+        separator_ids = tokenizer.encode("\n\n")
+        token_ids.extend(prompt_ids)
+        loss_mask.extend([0.0] * len(prompt_ids))
+        token_ids.extend(answer_ids)
+        loss_mask.extend([1.0] * len(answer_ids))
+        token_ids.extend(separator_ids)
+        loss_mask.extend([0.0] * len(separator_ids))
+
+    if not token_ids:
+        raise ValueError("В корпусе не найдено диалогов с непустыми строками Danya GPT:")
+    if not any(loss_mask):
+        raise ValueError("В корпусе нет токенов ответов для обучения.")
+    return torch.tensor(token_ids, dtype=torch.long), torch.tensor(loss_mask, dtype=torch.float32)
+
+
+def batch(data, loss_mask, batch_size, block_size, device):
     if len(data) <= block_size + 1:
         raise ValueError("Слишком мало текста для выбранного block_size")
-    starts = torch.randint(0, len(data) - block_size - 1, (batch_size,))
-    x = torch.stack([data[i:i + block_size] for i in starts])
-    y = torch.stack([data[i + 1:i + block_size + 1] for i in starts])
-    return x.to(device), y.to(device)
+    rows_x, rows_y, rows_mask = [], [], []
+    for _ in range(batch_size):
+        # Avoid windows containing no assistant targets.
+        for _attempt in range(32):
+            start = random.randrange(0, len(data) - block_size - 1)
+            target_mask = loss_mask[start + 1:start + block_size + 1]
+            if bool(target_mask.any()):
+                break
+        rows_x.append(data[start:start + block_size])
+        rows_y.append(data[start + 1:start + block_size + 1])
+        rows_mask.append(target_mask)
+    return (
+        torch.stack(rows_x).to(device),
+        torch.stack(rows_y).to(device),
+        torch.stack(rows_mask).to(device),
+    )
 
 
 @torch.no_grad()
-def evaluate(model, train, val, batch_size, block_size, device):
+def evaluate(model, train, train_mask, val, val_mask, batch_size, block_size, device):
     model.eval()
     result = {}
-    for name, data in (("train", train), ("val", val)):
+    for name, data, mask in (("train", train, train_mask), ("val", val, val_mask)):
         losses = []
         for _ in range(8):
-            x, y = batch(data, batch_size, block_size, device)
-            _, loss = model(x, y)
+            x, y, target_mask = batch(data, mask, batch_size, block_size, device)
+            _, loss = model(x, y, loss_mask=target_mask)
             losses.append(loss.item())
         result[name] = sum(losses) / len(losses)
     model.train()
@@ -209,18 +255,22 @@ def main():
         )
         print(f"BPE словарь сохранён: {tokenizer_path.resolve()}")
 
-    ids = torch.tensor(tokenizer.encode(raw), dtype=torch.long)
+    try:
+        ids, token_loss_mask = encode_dialogue_corpus(raw, tokenizer)
+    except ValueError as error:
+        p.error(str(error))
     if len(ids) < cfg.block_size + 20:
         p.error("Мало данных: добавь текст или уменьши --block-size")
     split = min(max(cfg.block_size + 2, int(len(ids) * 0.9)), len(ids) - 2)
     train, val = ids[:split], ids[split:]
-    if len(val) <= cfg.block_size + 1:
-        val = train[-(cfg.block_size + 2):]
+    train_mask, val_mask = token_loss_mask[:split], token_loss_mask[split:]
+    if len(val) <= cfg.block_size + 1 or not bool(val_mask.any()):
+        p.error("В проверочной части недостаточно токенов ответов; увеличь корпус или измени split.")
 
     count = sum(param.numel() for param in model.parameters())
     target = Path(args.out)
     total_step = start_step + args.steps
-    print(f"Устройство: {device}; токенов: {len(ids):,}; параметров: {count:,}")
+    print(f"Устройство: {device}; токенов: {len(ids):,}; токенов ответов: {int(token_loss_mask.sum().item()):,}; параметров: {count:,}")
     print(f"План: шаги {start_step + 1}–{total_step} ({args.steps} новых шагов)")
     model.train()
 
@@ -244,8 +294,8 @@ def main():
         optimizer.zero_grad(set_to_none=True)
         accumulated_loss = 0.0
         for _ in range(args.gradient_accumulation):
-            x, y = batch(train, args.batch_size, cfg.block_size, device)
-            _, loss = model(x, y)
+            x, y, target_mask = batch(train, train_mask, args.batch_size, cfg.block_size, device)
+            _, loss = model(x, y, loss_mask=target_mask)
             (loss / args.gradient_accumulation).backward()
             accumulated_loss += loss.item()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -254,7 +304,7 @@ def main():
         should_eval = step == start_step + 1 or step % args.eval_every == 0 or step == total_step
         should_save = step % args.checkpoint_every == 0 or step == total_step
         if should_eval:
-            metrics = evaluate(model, train, val, args.batch_size, cfg.block_size, device)
+            metrics = evaluate(model, train, train_mask, val, val_mask, args.batch_size, cfg.block_size, device)
             mean_loss = accumulated_loss / args.gradient_accumulation
             print(f"Шаг {step}/{total_step} | batch loss {mean_loss:.3f} | "
                   f"train {metrics['train']:.3f} | val {metrics['val']:.3f} | LR {current_lr:.2e}")
