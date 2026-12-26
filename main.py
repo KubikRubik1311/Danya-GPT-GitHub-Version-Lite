@@ -7,11 +7,6 @@ import re
 import webbrowser
 import threading
 import sys
-import json
-import queue
-import zipfile
-import hashlib
-import shutil
 import importlib.util
 import urllib.request
 from knowledge_loader import load_knowledge, update_knowledge
@@ -22,10 +17,6 @@ MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
 SCHOOL_MODULE_URL = "https://raw.githubusercontent.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite/main/school_mode.py"
 SCHOOL_MODULE_DIR = Path.home() / ".danya_gpt_lite" / "temporary_modules"
 SCHOOL_MODULE_FILE = SCHOOL_MODULE_DIR / "school_mode.py"
-VOICE_MODEL_DIR = Path.home() / ".danya_gpt_lite" / "voice_model" / "vosk-model-small-ru-0.22"
-VOICE_MODEL_URL = "https://huggingface.co/rhasspy/vosk-models/resolve/e7ac2109d134b5f2404ba95389b2fb51916d4cab/ru/vosk-model-small-ru-0.22.zip"
-VOICE_MODEL_SHA256 = "961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4"
-VOICE_MODEL_ARCHIVE_SIZE = 46_200_000
 
 
 def words(text):
@@ -54,9 +45,6 @@ class DanyaGPT:
         self.school_module = None
         self.school_pending = False
         self.school_pending_task = ""
-        self.voice_stop_event = threading.Event()
-        self.voice_thread = None
-        self.voice_queue = queue.Queue()
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._load_startup()
@@ -163,7 +151,6 @@ class DanyaGPT:
         self._say("Открыл результаты поиска в браузере. Я пока не читаю страницы автоматически." if opened else "Не получилось открыть браузер автоматически. Попробуй скопировать запрос: " + query, "bot")
 
     def _on_close(self):
-        self.voice_stop_event.set()
         # Remove the temporary module even if the app closes before manual deactivation.
         if self.school_module is not None or SCHOOL_MODULE_FILE.exists():
             self._remove_school_module()
