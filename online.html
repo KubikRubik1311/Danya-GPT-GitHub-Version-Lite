@@ -427,9 +427,8 @@ const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей ли�
 });
 
 document.getElementById("test-model").addEventListener("click",async()=>{if(isSending)return;const input=document.getElementById("question"),sendButton=document.getElementById("send"),testButton=document.getElementById("test-model");const prompt=input.value.trim()||"Привет! Коротко расскажи, что ты умеешь.";isSending=true;sendButton.disabled=true;testButton.disabled=true;testButton.textContent="Модель думает…";try{addMessage("Тест собственной модели: "+prompt,"user");input.value="";const model=await loadBrowserModel();const answer=model.generate("Пользователь: "+prompt+"\nDanya GPT:",{maxNewTokens:96,temperature:.7,topK:30,topP:.9,repetitionPenalty:1.12});addMessage("Собственная Transformer-модель · шаг обучения: "+model.step+" · без интернет-поиска и базы понятий:\n\n"+(answer.trim()||"Модель не сгенерировала текст."),"bot")}catch(error){console.error("Ошибка теста собственной модели:",error);addMessage("Не удалось запустить собственную модель: "+(error.message||"неизвестная ошибка"),"bot")}finally{isSending=false;sendButton.disabled=false;testButton.disabled=false;testButton.textContent="Тест своей модели"}});
-try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&/^danya_lite_chat(?:_|$)/i.test(key))localStorage.removeItem(key)}localStorage.removeItem(CONTEXT_KEY)}catch(_){}
 savedChat=[];
-const chatBox=document.getElementById("messages");if(chatBox){chatBox.replaceChildren();const welcome=document.createElement("div");welcome.className="msg bot";welcome.textContent="";}
+const chatBox=document.getElementById("messages");if(chatBox){chatBox.replaceChildren();const welcome=document.createElement("div");welcome.className="msg bot";welcome.textContent="Привет! Я Danya GPT Lite. Напиши свой вопрос — отвечу или попробую найти информацию в интернете.";chatBox.append(welcome);}
 restoreContext();
 loadKnowledge();
 if("serviceWorker" in navigator){
