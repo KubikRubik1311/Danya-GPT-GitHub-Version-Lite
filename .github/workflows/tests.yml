@@ -28,11 +28,11 @@ jobs:
           import re
           from pathlib import Path
           html = Path("online.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", html, flags=re.I | re.S)
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, flags=re.I | re.S)
           inline = [script for script in scripts if script.strip()]
           if not inline:
               raise SystemExit("No inline chat script found")
-          Path("online-inline.js").write_text("\\n".join(inline), encoding="utf-8")
+          Path("online-inline.js").write_text("\n".join(inline), encoding="utf-8")
           PY
           node --check online-inline.js
       - name: Run unit tests
