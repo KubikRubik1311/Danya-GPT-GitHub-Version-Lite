@@ -38,6 +38,16 @@
 
 Checkpoint сохраняет веса, BPE, состояние AdamW, номер шага, отпечаток обучающего файла и состояния генераторов случайных чисел.
 
+## Более стабильное обучение
+
+В train_core.py добавлены linear warmup и cosine decay для learning rate, а также накопление градиентов. Это помогает плавнее начинать обучение и увеличивать эффективный batch без такого же роста памяти.
+
+Пример для слабого устройства:
+
+    python train_core.py --data data/prepared/train.txt --steps 500 --batch-size 2 --gradient-accumulation 4 --block-size 64 --width 32 --heads 4 --layers 2
+
+Эффективный batch в этом примере равен 8. По умолчанию warmup — до 100 шагов, минимальный learning rate в конце — 10% от исходного. Настройки меняются через --warmup-steps и --min-lr-ratio.
+
 ## Продолжение обучения
 
 `--steps` означает число дополнительных шагов:
