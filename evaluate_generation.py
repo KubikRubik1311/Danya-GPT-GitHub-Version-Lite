@@ -51,7 +51,13 @@ def main():
             repeat_window=64,
         )
         sections.append("\n" + "=" * 60 + f"\nВОПРОС: {prompt}\nОТВЕТ:\n")
-        sections.append(tokenizer.decode(output[0].tolist()))
+        generated = tokenizer.decode(output[0, input_ids.shape[1]:].tolist())
+        role_markers = ("\\nПользователь:", "\\nDanya GPT:")
+        stop_positions = [generated.find(marker) for marker in role_markers]
+        stop_positions = [position for position in stop_positions if position >= 0]
+        if stop_positions:
+            generated = generated[:min(stop_positions)]
+        sections.append(generated.strip() or "[пустой ответ]")
 
     Path(args.out).write_text("\n".join(sections) + "\n", encoding="utf-8")
     print(Path(args.out).read_text(encoding="utf-8"))
