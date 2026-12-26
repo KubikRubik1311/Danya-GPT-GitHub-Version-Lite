@@ -324,6 +324,11 @@ class DanyaGPT:
             return "Похоже, это школьное задание. Установить и запустить школьный модуль? Он будет добавлен только после твоего согласия."
         if not text:
             return
+        if re.fullmatch(r"(?:а\s*)?(?:подробнее|почему|зачем|как|пример|примеры|понятнее|что это значит|расскажи больше)\??", low):
+            if self.last_context:
+                term, definition = self.last_context
+                return f"Мы говорили о «{term}»: {definition}\n\nУточни, что именно хочешь разобрать подробнее."
+            return "Уточни, пожалуйста: к какому вопросу или теме относится это продолжение?"
         if self.document_context and not low.startswith(("запомни:", "сохрани:", "поиск:")):
             if low in {"забудь документ", "закрой документ", "убери файл"}:
                 self.document_context = ""
@@ -358,6 +363,7 @@ class DanyaGPT:
         match = find_best_concept(text, self.knowledge)
         if match:
             term, definition, score = match
+            self.last_context = (term, definition)
             return f"{term}\n{definition}"
         return (
             "Я пока не нашёл подходящее понятие в своей базе. "
