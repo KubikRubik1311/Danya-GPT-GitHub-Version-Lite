@@ -17,8 +17,6 @@ class ByteTokenizer:
             tokens = tokens.detach().cpu().tolist()
         return bytes(int(t) for t in tokens).decode("utf-8", errors="replace")
 
-@dataclass
-
 class BPETokenizer:
     """Corpus-trained byte-level BPE tokenizer with a 256-byte fallback."""
     def __init__(self, merges=None):
@@ -94,7 +92,9 @@ def tokenizer_from_dict(data):
     if data.get("type") == "bpe":
         return BPETokenizer.from_dict(data)
     raise ValueError("Неизвестный формат токенизатора: " + str(data.get("type")))
-\nclass GPTConfig:
+
+@dataclass
+class GPTConfig:
     vocab_size: int = 256
     block_size: int = 128
     n_layer: int = 2
