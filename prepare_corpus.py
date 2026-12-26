@@ -54,12 +54,18 @@ def read_corpus_files(paths):
     return "\n\n".join(parts)
 
 
-def split_paragraphs(paragraphs, validation_ratio=0.05, test_ratio=0.05, seed=42):
+def split_paragraphs(paragraphs, validation_ratio=0.05, test_ratio=0.05, seed=42, max_variants_per_answer=3):
     if validation_ratio < 0 or test_ratio < 0 or validation_ratio + test_ratio >= 1:
         raise ValueError("Доли validation и test должны быть >= 0, а их сумма < 1")
+    if max_variants_per_answer < 1:
+        raise ValueError("max_variants_per_answer должен быть не меньше 1")
     groups = {}
     for paragraph in paragraphs:
         groups.setdefault(group_key(paragraph), []).append(paragraph)
+    original_count = sum(len(items) for items in groups.values())
+    for key, items in groups.items():
+        groups[key] = items[:max_variants_per_answer]
+    limited_count = sum(len(items) for items in groups.values())
     keys = list(groups)
     random.Random(seed).shuffle(keys)
     total = len(keys)
@@ -119,6 +125,7 @@ def main():
     print(f"Общий SHA-256: {digest}")
     print(f"Уникальных абзацев: {len(paragraphs)}")
     print(f"Независимых групп ответов: {len({group_key(p) for p in paragraphs})}")
+    print(f"Оставлено примеров после ограничения повторов: {sum(map(len, splits.values()))}; исходно: {len(paragraphs)}")
     print(f"Удалено повторов: {stats['duplicates']}; коротких фрагментов: {stats['too_short']}")
     for name, items in splits.items():
         print(f"{name}: {len(items)} абз., {sum(map(len, items))} символов")
