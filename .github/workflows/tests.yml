@@ -19,9 +19,22 @@ jobs:
       - name: Install CPU PyTorch for core tests
         run: python -m pip install --upgrade pip && python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Compile core Python modules
-        run: python -m py_compile danya_core.py bpe_tokenizer.py train_core.py generate_core.py evaluate_core.py prepare_corpus.py export_browser_model.py
+        run: python -m py_compile danya_core.py bpe_tokenizer.py train_core.py generate_core.py evaluate_core.py prepare_corpus.py export_browser_model.py build_knowledge_corpus.py
       - name: Check browser JavaScript syntax
         run: node --check browser_model.js
+      - name: Check inline chat JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("online.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", html, flags=re.I | re.S)
+          inline = [script for script in scripts if script.strip()]
+          if not inline:
+              raise SystemExit("No inline chat script found")
+          Path("online-inline.js").write_text("\\n".join(inline), encoding="utf-8")
+          PY
+          node --check online-inline.js
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Prepare a tiny corpus and smoke-test training
