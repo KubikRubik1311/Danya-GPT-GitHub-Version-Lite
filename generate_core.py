@@ -1,8 +1,8 @@
 """Generate text with a trained local Danya GPT checkpoint."""
 import argparse
-from pathlib import Path
+from pathlib import Path\nfrom danya_core import tokenizer_from_dict
 import torch
-from danya_core import ByteTokenizer, DanyaGPT, GPTConfig
+from danya_core import DanyaGPT, GPTConfig
 
 def main():
     p = argparse.ArgumentParser(description="Генерация текста Danya GPT")
@@ -26,11 +26,11 @@ def main():
     model = DanyaGPT(GPTConfig(**checkpoint["config"])).to(device)
     model.load_state_dict(checkpoint["model_state"])
     model.eval()
-    prompt_ids = ByteTokenizer.encode(args.prompt) or [32]
+    tokenizer = tokenizer_from_dict(checkpoint.get("tokenizer"))\n    prompt_ids = tokenizer.encode(args.prompt) or [32]
     input_ids = torch.tensor([prompt_ids], dtype=torch.long, device=device)
     output = model.generate(input_ids, max_new_tokens=args.tokens,
         temperature=args.temperature, top_k=args.top_k if args.top_k > 0 else None)
-    print(ByteTokenizer.decode(output[0]))
+    print(tokenizer.decode(output[0]))
 
 if __name__ == "__main__":
     main()
