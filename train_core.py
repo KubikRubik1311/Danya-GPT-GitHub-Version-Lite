@@ -75,7 +75,7 @@ def main():
     model = DanyaGPT(cfg).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     count = sum(param.numel() for param in model.parameters())
-    print(f"Устройство: {device}; байтов: {len(ids):,}; параметров: {count:,}")
+    print(f"Устройство: {device}; токенов: {len(ids):,}; параметров: {count:,}")
     model.train()
     for step in range(1, args.steps + 1):
         x, y = batch(train, args.batch_size, args.block_size, device)
