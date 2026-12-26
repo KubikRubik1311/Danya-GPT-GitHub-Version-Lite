@@ -27,6 +27,7 @@ const FALLBACK_KNOWLEDGE={"Адаптация":"приспособление о�
 let knowledge=FALLBACK_KNOWLEDGE;
 const MEMORY_KEY="danya_lite_memory_v1";
 const CHAT_KEY="danya_lite_chat_v1";
+const CONTEXT_KEY="danya_lite_context_v1";
 const MAX_CHAT_MESSAGES=40;
 let lastMatch=null;
 function readStored(key,fallback){try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch(_){return fallback}}
@@ -68,6 +69,16 @@ function bestMatch(question){
  }
  return best&&(best.exactPhrase||best.termHits>0)&&best.score>=8?best:null;
 }
+function saveContext(match){lastMatch=match||null;try{if(lastMatch)localStorage.setItem(CONTEXT_KEY,JSON.stringify({term:lastMatch.term,definition:lastMatch.definition}));else localStorage.removeItem(CONTEXT_KEY)}catch(_){}}
+function restoreContext(){try{const x=JSON.parse(localStorage.getItem(CONTEXT_KEY)||"null");if(x&&typeof x.term==="string"&&typeof x.definition==="string")lastMatch=x}catch(_){}}
+function isFollowUp(text){return /^(а\\s*)?(подробнее|почему|зачем|как|где|когда|а ещё|а еще|расскажи больше|пример|примеры|понятнее|что это значит|и дальше)\\??$/i.test(normalizeText(text))}
+function multiMatch(question){
+ const parts=String(question).split(/[,;]|\\bа также\\b|\\s+и\\s+/i).map(x=>x.trim()).filter(Boolean);
+ if(parts.length<2)return null;
+ const found=[];
+ for(const part of parts){const m=bestMatch(part);if(m&&!found.some(x=>x.term===m.term))found.push(m)}
+ return found.length>=2?found.slice(0,4):null;
+}
 function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind});savedChat=savedChat.slice(-MAX_CHAT_MESSAGES);persistChat()}
 async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.8");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.8");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая");document.getElementById("status").textContent="База загружена: "+Object.keys(knowledge).length+" понятий."; }catch(e){knowledge=FALLBACK_KNOWLEDGE;document.getElementById("status").textContent="Ошибка загрузки базы: "+(e&&e.message?e.message:String(e))+". Используется резервная база: "+Object.keys(knowledge).length+" понятий.";console.warn("Используется встроенная резервная база",e)}}
 function smallTalkReply(message){
@@ -93,11 +104,12 @@ else if(/^(очисти память|удали всю память)$/i.test(low
 else if(/^(очисти чат|удали историю чата)$/i.test(low)){savedChat=[];persistChat();document.getElementById("messages").replaceChildren();reply="История чата очищена."}
 if(reply){addMessage(reply,"bot");return}
 const greeting=smallTalkReply(q);if(greeting){addMessage(greeting,"bot");return}
-if(/^(а\\s*)?(подробнее|почему|зачем|как|где|когда|а ещё|а еще|расскажи больше|пример|примеры|понятнее)\\??$/i.test(low)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\\n\\n"+lastMatch.definition+"\\n\\nМоя база пока содержит краткие определения, поэтому дополнительных подробностей без источника я не буду выдумывать.","bot");return}
+if(isFollowUp(q)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\\n\\n"+lastMatch.definition+"\\n\\nМоя база пока содержит краткие определения, поэтому дополнительных подробностей без источника я не буду выдумывать.","bot");return}
 if(!Object.keys(knowledge).length){addMessage("База знаний пока не загружена. Попробуй обновить страницу чуть позже.","bot");return}
-const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей личной памяти записано:\\n"+remembered,"bot");return}const match=bestMatch(q);if(match){lastMatch=match;addMessage(match.term+"\\n\\n"+match.definition,"bot")}else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине. Можешь также сохранить личную заметку командой «запомни: ...».","bot")
+const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей личной памяти записано:\\n"+remembered,"bot");return}const several=multiMatch(q);if(several){saveContext(several[several.length-1]);addMessage("Нашёл несколько связанных понятий:\\n\\n"+several.map((m,i)=>(i+1)+". "+m.term+"\\n"+m.definition).join("\\n\\n"),"bot");return}const match=bestMatch(q);if(match){saveContext(match);addMessage(match.term+"\\n\\n"+match.definition,"bot")}else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине. Можешь также сохранить личную заметку командой «запомни: ...».","bot")
 });
 restoreChat();
+restoreContext();
 loadKnowledge();
 if("serviceWorker" in navigator){
   window.addEventListener("load",async()=>{
