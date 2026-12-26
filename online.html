@@ -519,7 +519,8 @@ if(reply){addMessage(reply,"bot");return}
 const greeting=smallTalkReply(q);if(greeting){addMessage(greeting,"bot");return}
 const utility=await utilityAnswer(q);if(utility){addMessage(utility,"bot");return}
 if(/fortnite|фортнайт/i.test(q)){const webFound=await answerWithSearch(q);if(webFound)return;addMessage("Не удалось найти подтверждённые сведения о Fortnite. Попробуй переформулировать вопрос или повторить поиск позже.","bot");return}
-if(isFollowUp(q)&&!lastMatch){addMessage("Уточни, пожалуйста: к какому вопросу или теме относится это продолжение?","bot");return}\nif(isFollowUp(q)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\n\n"+lastMatch.definition+"\n\nМогу дополнить ответ сведениями из интернета — напиши «найди подробнее».","bot");return}
+if(isFollowUp(q)&&!lastMatch){addMessage("Уточни, пожалуйста: к какому вопросу или теме относится это продолжение?","bot");return}
+if(isFollowUp(q)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\n\n"+lastMatch.definition+"\n\nМогу дополнить ответ сведениями из интернета — напиши «найди подробнее».","bot");return}
 if(!Object.keys(knowledge).length){addMessage("База знаний пока не загружена. Попробуй обновить страницу чуть позже.","bot");return}
 const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей личной памяти записано:\n"+remembered,"bot");return}
 const several=multiMatch(q);if(several){saveContext(several[several.length-1]);addMessage("Нашёл несколько связанных понятий:\n\n"+several.map((m,i)=>(i+1)+". "+m.term+"\n"+m.definition).join("\n\n"),"bot");return}
