@@ -76,9 +76,9 @@ def save_checkpoint(path, model, optimizer, tokenizer, step, data_hash, args):
             "batch_size": args.batch_size,
             "learning_rate": args.lr,
             "seed": args.seed,
-            "gradient_accumulation": args.gradient_accumulation,
-            "warmup_steps": args.warmup_steps,
-            "min_lr_ratio": args.min_lr_ratio,
+            "gradient_accumulation": getattr(args, "gradient_accumulation", 1),
+            "warmup_steps": getattr(args, "warmup_steps", 100),
+            "min_lr_ratio": getattr(args, "min_lr_ratio", 0.1),
         },
         "rng_state": {
             "python": random.getstate(),
