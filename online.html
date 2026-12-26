@@ -191,27 +191,33 @@ async function utilityAnswer(query){
 async function searchWebAnswer(query){
  const clean=String(query||"").trim();
  if(!clean)return null;
- const endpoints=[
-  {url:"https://ru.wikipedia.org/w/api.php",lang:"ru"},
-  {url:"https://en.wikipedia.org/w/api.php",lang:"en"}
+ const providers=[
+  async()=>{
+   const sources=[{url:"https://ru.wikipedia.org/w/api.php",lang:"ru"},{url:"https://en.wikipedia.org/w/api.php",lang:"en"}];
+   const found=await Promise.allSettled(sources.map(async source=>{
+    const url=source.url+"?action=query&generator=search&gsrsearch="+encodeURIComponent(clean)+"&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
+    const response=await fetch(url,{headers:{"Accept":"application/json"}});
+    if(!response.ok)throw Error("Wikipedia HTTP "+response.status);
+    const data=await response.json();
+    return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\s+/g," ").trim().slice(0,1250),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")"})).filter(x=>x.title&&x.extract&&/^https:\/\/(ru|en)\.wikipedia\.org\//.test(x.url));
+   }));
+   return found.filter(x=>x.status==="fulfilled").flatMap(x=>x.value);
+  },
+  async()=>{
+   const url="https://www.wikidata.org/w/api.php?action=wbsearchentities&search="+encodeURIComponent(clean)+"&language=ru&uselang=ru&limit=5&format=json&origin=*";
+   const response=await fetch(url,{headers:{"Accept":"application/json"}});
+   if(!response.ok)throw Error("Wikidata HTTP "+response.status);
+   const data=await response.json();
+   return (data.search||[]).map(item=>({title:String(item.label||"").trim(),extract:String(item.description||"").trim(),url:String(item.concepturi||""),source:"Wikidata"})).filter(x=>x.title&&x.extract&&/^https:\/\/www\.wikidata\.org\/entity\//.test(x.url));
+  }
  ];
- const searches=await Promise.allSettled(endpoints.map(async source=>{
-  const url=source.url+"?action=query&generator=search&gsrsearch="+encodeURIComponent(clean)+"&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
-  const response=await fetch(url,{headers:{"Accept":"application/json"},});
-  if(!response.ok)throw Error("HTTP "+response.status);
-  const data=await response.json();
-  return Object.values(data.query?.pages||{}).map(page=>({
-   title:String(page.title||"").trim(),
-   extract:String(page.extract||"").replace(/\s+/g," ").trim().slice(0,1250),
-   url:String(page.fullurl||""),
-   lang:source.lang
-  })).filter(item=>item.title&&item.extract&&(item.url.startsWith("https://ru.wikipedia.org/")||item.url.startsWith("https://en.wikipedia.org/")));
- }));
+ const settled=await Promise.allSettled(providers.map(provider=>provider()));
  const results=[];
- for(const item of searches)if(item.status==="fulfilled")for(const page of item.value){
-  if(!results.some(existing=>existing.title.toLowerCase()===page.title.toLowerCase()))results.push(page);
+ for(const group of settled)if(group.status==="fulfilled")for(const item of group.value){
+  const key=item.title.toLocaleLowerCase();
+  if(!results.some(existing=>existing.title.toLocaleLowerCase()===key))results.push(item);
  }
- return results.slice(0,5);
+ return results.slice(0,8);
 }
 function addSearchResults(results,query){
  const box=document.getElementById("messages");
@@ -222,9 +228,20 @@ function addSearchResults(results,query){
  heading.textContent="Результаты интернет-поиска";
  message.append(heading);
  const note=document.createElement("p");
- note.textContent="Запрос: "+query+" · Найденные материалы — внешние источники, а не знания самой модели.";
+ note.textContent="Запрос: "+query+" · Сводка внешних источников; описания могут быть неполными.";
  note.style.margin="5px 0 12px";
  message.append(note);
+ const localMatch=bestMatch(query);
+ if(localMatch){
+  const own=document.createElement("div");
+  own.style.cssText="padding:10px 0;border-top:1px solid #ffffff20";
+  const ownTitle=document.createElement("strong");
+  ownTitle.textContent="Знания Danya GPT: "+localMatch.term;
+  const ownText=document.createElement("p");
+  ownText.textContent=localMatch.definition;
+  ownText.style.cssText="margin:5px 0 0;color:#d5dfef;font-size:13px";
+  own.append(ownTitle,ownText);message.append(own);
+ }
  results.forEach((item,index)=>{
   const card=document.createElement("div");
   card.style.cssText="padding:10px 0;border-top:1px solid #ffffff20";
@@ -232,13 +249,16 @@ function addSearchResults(results,query){
   link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";
   link.textContent=(index+1)+". "+item.title;
   link.style.cssText="font-weight:750;color:#9bc5ff";
+  const source=document.createElement("div");
+  source.textContent=item.source||"Внешний источник";
+  source.style.cssText="margin-top:3px;color:#9eacc3;font-size:11px";
   const excerpt=document.createElement("p");
   excerpt.textContent=item.extract;
   excerpt.style.cssText="margin:5px 0 0;color:#d5dfef;font-size:13px";
-  card.append(link,excerpt);message.append(card);
+  card.append(link,source,excerpt);message.append(card);
  });
  const footer=document.createElement("p");
- footer.textContent="Источники: русская и английская Википедии. Проверяй важные сведения по дополнительным независимым источникам.";
+ footer.textContent="Источники: Wikipedia и Wikidata. Проверяй важные сведения по первичным источникам.";
  footer.style.cssText="margin:10px 0 0;color:#9eacc3;font-size:12px";
  message.append(footer);box.append(message);box.scrollTop=box.scrollHeight;
  savedChat.push({text:"Результаты интернет-поиска: "+query,kind:"bot"});
@@ -248,7 +268,7 @@ async function answerWithSearch(query){
  if(results&&results.length){addSearchResults(results,query);return true}
  return false;
 }
-async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.11");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.11");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая"); }catch(e){knowledge=FALLBACK_KNOWLEDGE;console.warn("Используется встроенная резервная база",e)}}
+async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.12");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.12");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая"); }catch(e){knowledge=FALLBACK_KNOWLEDGE;console.warn("Используется встроенная резервная база",e)}}
 function smallTalkReply(message){
  const q=String(message).toLowerCase().replace(/ё/g,"е").replace(/[!?.,;:()]+/g," ").replace(/\s+/g," ").trim();
  const patterns=[
