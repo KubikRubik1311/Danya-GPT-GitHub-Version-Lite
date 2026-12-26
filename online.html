@@ -49,11 +49,86 @@ input:focus{border-color:#7eafe9;box-shadow:0 0 0 3px #8dbaff20}
 @keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){.wrap{width:min(100% - 20px,920px)}header{padding:11px 0}.brand{font-size:14px}.brand-icon{width:36px;height:36px}.header-actions{gap:9px;font-size:13px}.hero{padding:25px 0 17px}.chat{border-radius:18px}.chat-head{padding:11px 12px}.messages{height:56vh;height:56dvh;min-height:290px;padding:16px 12px}.msg{max-width:91%;padding:11px 13px}.composer{padding:10px;gap:8px}input{padding:12px 11px;border-radius:12px}#send{padding:0 14px;border-radius:12px}.clear-button{padding:7px 9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* danya-lite-ui-v2: visual layer only; chat logic is unchanged */
+:root{--bg:#070b14;--text:#eef4ff;--muted:#9aaac2;--blue:#8dbaff;--mint:#72e8d8;--shadow:0 28px 90px #0009}
+body{background:radial-gradient(ellipse at 12% 0%,#18385b88 0,transparent 36%),radial-gradient(ellipse at 92% 18%,#164e4a55 0,transparent 32%),linear-gradient(180deg,#0a1221 0,#070b14 72%);background-attachment:fixed}
+.wrap{width:min(1040px,calc(100% - 36px))}
+header{border-bottom:1px solid #8dbaff20;background:#080e1bd9;box-shadow:0 8px 35px #0003}
+.brand{font-size:16px;letter-spacing:.15px}.brand-icon{border:1px solid #8dbaff55;box-shadow:0 0 0 4px #8dbaff0c,0 0 30px #168cff55}
+.header-actions{gap:10px}
+.header-actions a,.theme-toggle,#install-app{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border:1px solid #344963;border-radius:12px;background:#111e31;color:#c9dcf5;font-size:13px;font-weight:700}
+.header-actions a:hover,.theme-toggle:hover,#install-app:hover{background:#1b304b;text-decoration:none;border-color:#648ab8}
+.theme-toggle{cursor:pointer}
+.hero{padding:38px 0 22px}
+.hero h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.6px;background:linear-gradient(100deg,#f3f7ff 12%,#a9caff 58%,#83e9dc);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:10px}
+.hero-subtitle{margin:0;color:#9eacc3;font-size:15px;max-width:650px}
+.quick-prompts{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 17px}
+.quick-prompt{border:1px solid #304762;background:#101d30;color:#c8dcf5;border-radius:999px;padding:8px 13px;font-size:12px;font-weight:700;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+.quick-prompt:hover{background:#1b3450;border-color:#6b9bd0;transform:translateY(-1px)}
+.chat{border:1px solid #38516f;border-radius:25px;background:linear-gradient(145deg,#111e31f2,#0b1423f5);box-shadow:0 28px 90px #0008,0 0 0 1px #8dbaff08;backdrop-filter:blur(18px)}
+.chat-head{min-height:70px;padding:14px 19px;background:linear-gradient(90deg,#8dbaff0d,#72e8d808);border-bottom:1px solid #8dbaff20}
+.chat-title{font-size:15px;gap:11px}
+.chat-title-mark{width:34px;height:34px;border-radius:12px;box-shadow:0 5px 18px #65c7d844;font-size:16px}
+.chat-status{display:flex;align-items:center;gap:7px;margin-left:2px;color:#8da3bf;font-size:11px;font-weight:650}
+.chat-status-dot{width:7px;height:7px;border-radius:50%;background:#63dfb6;box-shadow:0 0 12px #63dfb688}
+.clear-button{padding:8px 12px;border-radius:11px;background:#17263b;border-color:#344c69;font-size:12px}
+.messages{height:min(62vh,650px);height:min(62dvh,650px);min-height:360px;padding:25px clamp(16px,4vw,34px);gap:17px}
+.msg{max-width:min(84%,720px);padding:14px 17px;border-radius:19px;font-size:14px;line-height:1.68;box-shadow:0 7px 22px #00000014}
+.bot{background:linear-gradient(145deg,#1b2b42,#172438);border-color:#344a67;border-bottom-left-radius:7px}
+.user{background:linear-gradient(130deg,#285783,#1c4268);border-color:#4676a4;border-bottom-right-radius:7px}
+.composer{padding:16px;border-top:1px solid #8dbaff1b;background:#0a1322;gap:11px}
+input{border-radius:15px;background:#101d30;border-color:#354d6b;padding:14px 17px}
+input:focus{border-color:#8dbaff;box-shadow:0 0 0 4px #8dbaff20,0 8px 25px #0002}
+#send{min-width:118px;border-radius:14px;box-shadow:0 7px 22px #72e8d822}
+.tools{background:#0b1422;padding:0 18px;border-top:1px solid #8dbaff18}
+.tools summary{padding:13px 2px}
+.foot{padding:16px 3px 30px}
+#install-app[hidden]{display:none}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid #72e8d8;outline-offset:3px}
+[data-theme="light"]{color-scheme:light;--text:#17263a;--muted:#61738d;--blue:#245d9e;--mint:#087f78;--shadow:0 24px 70px #26405a20}
+[data-theme="light"] body{background:radial-gradient(ellipse at 12% 0%,#c9e2ff 0,transparent 38%),radial-gradient(ellipse at 92% 15%,#c9f3eb 0,transparent 34%),linear-gradient(180deg,#f4f8ff,#eaf1fa 75%);color:#17263a}
+[data-theme="light"] header{background:#f7faffdf;border-bottom-color:#b9cce2}
+[data-theme="light"] .hero h1{background:linear-gradient(100deg,#163d6b,#286da9 60%,#087f78);-webkit-background-clip:text;background-clip:text;color:transparent}
+[data-theme="light"] .hero-subtitle,[data-theme="light"] .foot{color:#60738d}
+[data-theme="light"] .header-actions a,[data-theme="light"] .theme-toggle,[data-theme="light"] #install-app,[data-theme="light"] .quick-prompt{background:#fff;color:#29445f;border-color:#c7d6e7}
+[data-theme="light"] .quick-prompt:hover{background:#e8f2ff;border-color:#83a9d2}
+[data-theme="light"] .chat{background:linear-gradient(145deg,#fff,#f4f8fd);border-color:#c5d5e7;box-shadow:0 25px 70px #34516b20}
+[data-theme="light"] .chat-head,[data-theme="light"] .tools{background:#f1f6fc;border-color:#dbe5f0}
+[data-theme="light"] .chat-title-mark{color:#fff}
+[data-theme="light"] .clear-button{background:#e8eff8;color:#35516f;border-color:#cbd9e8}
+[data-theme="light"] .messages{scrollbar-color:#b6c8dc transparent}
+[data-theme="light"] .bot{background:#edf3fa;color:#20354d;border-color:#d5e0ec}
+[data-theme="light"] .user{background:linear-gradient(130deg,#d9ebff,#cce2f8);color:#173858;border-color:#b6d2ee}
+[data-theme="light"] .composer{background:#f3f7fc;border-color:#dce6f0}
+[data-theme="light"] input{background:#fff;color:#17263a;border-color:#c6d6e7}
+[data-theme="light"] input::placeholder{color:#8192a8}
+[data-theme="light"] .test-button{background:#e1f4ef;color:#176b5b;border-color:#acd9cc}
+[data-theme="light"] .tools summary{color:#315d88}
+[data-theme="light"] .tools-content span{color:#60738d}
+@media(max-width:600px){
+ .wrap{width:calc(100% - 20px)}
+ .hero{padding:29px 0 18px}
+ .hero-subtitle{font-size:13px;line-height:1.5}
+ .quick-prompts{gap:7px;margin-bottom:13px}
+ .quick-prompt{font-size:11px;padding:7px 10px}
+ .chat{border-radius:19px}
+ .chat-head{min-height:62px;padding:11px 12px}
+ .chat-status{display:none}
+ .messages{height:58vh;height:58dvh;min-height:300px;padding:17px 12px}
+ .msg{max-width:93%;padding:12px 13px;font-size:13px}
+ .composer{padding:11px;gap:8px}
+ #send{min-width:92px;padding:0 13px}
+ .header-actions{gap:6px}
+ .header-actions a,.theme-toggle,#install-app{min-height:35px;padding:7px 9px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.quick-prompt{transition:none}}
+
 </style></head>
 <body>
-<header><div class="wrap top"><div class="brand"><img class="brand-icon" src="icon.svg" alt="">Danya GPT <span style="color:#8192ab;font-weight:600">Lite</span></div><div class="header-actions"><button id="install-app" type="button" hidden>Установить</button><a href="index.html">На главную</a></div></div></header>
-<main class="wrap"><section class="hero"><h1>Чат с Danya GPT</h1></section>
-<section class="chat" aria-label="Чат Danya GPT"><div class="chat-head"><div class="chat-title"><span class="chat-title-mark">D</span> Danya GPT</div><button class="clear-button" id="clear-chat" type="button">Очистить чат</button></div><div class="messages" id="messages" aria-live="polite"><div class="msg bot">Привет! Задай вопрос — я поищу информацию в интернете и базе знаний.</div></div><form class="composer" id="form"><input id="question" autocomplete="off" placeholder="Напиши свой вопрос…" aria-label="Твой вопрос"><button id="send" type="submit">Отправить</button></form><details class="tools"><summary>Проверить собственную модель</summary><div class="tools-content"><button class="test-button" id="test-model" type="button">Запустить тест</button><span>Отдельный тест экспериментальной Transformer-модели без интернет-поиска.</span></div></details></section>
+<header><div class="wrap top"><div class="brand"><img class="brand-icon" src="icon.svg" alt="">Danya GPT <span style="color:#8192ab;font-weight:600">Lite</span></div><div class="header-actions"><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему">☀ Светлая тема</button><button id="install-app" type="button" hidden>Установить</button><a href="index.html">На главную</a></div></div></header>
+<main class="wrap"><section class="hero"><h1>Чат с Danya GPT</h1><p class="hero-subtitle">Твой компактный ИИ-помощник для вопросов, поиска и новых идей.</p></section><nav class="quick-prompts" aria-label="Быстрые запросы"><button class="quick-prompt" type="button" data-prompt="Объясни простыми словами, что такое искусственный интеллект">Объясни понятие</button><button class="quick-prompt" type="button" data-prompt="Найди интересные научные открытия">Научные открытия</button><button class="quick-prompt" type="button" data-prompt="Помоги придумать идею для проекта">Идея для проекта</button></nav>
+<section class="chat" aria-label="Чат Danya GPT"><div class="chat-head"><div class="chat-title"><span class="chat-title-mark">D</span><span>Danya GPT<div class="chat-status"><span class="chat-status-dot"></span>Готов к работе</div></span></div><button class="clear-button" id="clear-chat" type="button">Очистить чат</button></div><div class="messages" id="messages" aria-live="polite"><div class="msg bot">Привет! Задай вопрос — я поищу информацию в интернете и базе знаний.</div></div><form class="composer" id="form"><input id="question" autocomplete="off" placeholder="Напиши свой вопрос…" aria-label="Твой вопрос"><button id="send" type="submit">Отправить</button></form><details class="tools"><summary>Проверить собственную модель</summary><div class="tools-content"><button class="test-button" id="test-model" type="button">Запустить тест</button><span>Отдельный тест экспериментальной Transformer-модели без интернет-поиска.</span></div></details></section>
 <div class="foot">Danya GPT Lite · <a href="mailto:Danyahubsupport@gmail.com">Поддержка</a></div></main>
 <script src="browser_model.js?v=0.8.4"></script>
 <script>
@@ -366,4 +441,35 @@ if("serviceWorker" in navigator){
   });
 }
 let installPrompt;const installButton=document.getElementById("install-app");window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;installButton.hidden=false;});installButton.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installButton.hidden=true;});window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
+
+/* danya-lite-ui-v2 controls: presentation only */
+(()=>{
+ const root=document.documentElement;
+ const toggle=document.getElementById("theme-toggle");
+ const applyTheme=theme=>{
+  const light=theme==="light";
+  root.setAttribute("data-theme",light?"light":"dark");
+  if(toggle){toggle.textContent=light?"☾ Тёмная тема":"☀ Светлая тема";toggle.setAttribute("aria-label",light?"Включить тёмную тему":"Включить светлую тему");}
+ };
+ let savedTheme="dark";
+ try{savedTheme=localStorage.getItem("danya_lite_theme")||"dark"}catch(_){}
+ applyTheme(savedTheme);
+ toggle?.addEventListener("click",()=>{
+  const next=root.getAttribute("data-theme")==="light"?"dark":"light";
+  applyTheme(next);
+  try{localStorage.setItem("danya_lite_theme",next)}catch(_){}
+ });
+ document.querySelectorAll(".quick-prompt[data-prompt]").forEach(button=>{
+  button.addEventListener("click",()=>{
+   const input=document.getElementById("question");
+   const form=document.getElementById("form");
+   if(!input||!form)return;
+   input.value=button.getAttribute("data-prompt")||"";
+   input.focus();
+   if(typeof form.requestSubmit==="function")form.requestSubmit();
+   else form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+  });
+ });
+})();
+
 </script></body></html>
