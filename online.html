@@ -139,10 +139,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 <div class="foot">Danya GPT Lite · <a href="mailto:Danyahubsupport@gmail.com">Поддержка</a></div></main>
 <script>
 /* Early diagnostic: remains active even if the main chat script has a syntax error. */
-window.addEventListener("error",function(event){var box=document.getElementById("messages");if(!box)return;var note=document.getElementById("startup-error");if(!note){note=document.createElement("div");note.id="startup-error";note.className="msg bot";box.append(note);}note.textContent="Danya GPT не смог запустить скрипт чата. Обнови страницу; если ошибка повторится, сообщи разработчику. Ошибка: "+(event.message||"неизвестная ошибка");});
+window.addEventListener("error",function(event){var box=document.getElementById("messages");if(!box)return;var note=document.getElementById("startup-error");if(!note){note=document.createElement("div");note.id="startup-error";note.className="msg bot";box.append(note);}note.textContent="Danya GPT не смог запустить скрипт чата. Обнови страницу; если ошибка повторится, сообщи разработчику. Ошибка: "+(event.message||"неизвестная ошибка")+"\nФайл: "+(event.filename||"неизвестен")+" · строка: "+(event.lineno||"?");});
 window.addEventListener("unhandledrejection",function(event){var box=document.getElementById("messages");if(!box)return;var note=document.getElementById("startup-error");if(!note){note=document.createElement("div");note.id="startup-error";note.className="msg bot";box.append(note);}note.textContent="Ошибка запуска чата: "+String(event.reason&&event.reason.message||event.reason||"неизвестная ошибка");});
 </script>
-<script src="browser_model.js?v=0.8.4"></script>
+<script src="browser_model.js?v=0.8.5"></script>
 <script>
 const BASE="./";
 let browserModel=null,browserModelLoading=null;
