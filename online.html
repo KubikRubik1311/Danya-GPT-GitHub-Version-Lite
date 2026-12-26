@@ -18,7 +18,7 @@
 <header><div class="wrap top"><div class="brand"><img class="brand-icon" src="icon.svg" alt="">Danya GPT · Онлайн-тест Lite</div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button id="install-app" type="button" hidden>Установить</button><a href="index.html">← На главную</a></div></div></header>
 <main class="wrap"><section class="hero"><h1>Попробуй Danya GPT</h1><p>Задай вопрос по общей базе знаний. Danya GPT также запоминает заметки и недавний чат на этом устройстве.</p></section>
 <section class="chat" aria-label="Чат Danya GPT"><div class="messages" id="messages" aria-live="polite"><div class="msg bot">Привет! Я онлайн-тест Danya GPT Lite. Спроси, например: «Что такое фотосинтез?»</div></div><form class="composer" id="form"><input id="question" autocomplete="off" placeholder="Напиши вопрос или запрос для поиска…" aria-label="Твой вопрос"><button id="send" type="submit">Отправить</button><button id="search-web" type="button" title="Открыть поиск в интернете">В интернете</button></form></section>
-<div class="foot">Это браузерная тестовая версия: она ищет ответы в общей базе знаний и пока не является генеративной нейросетью. Кнопка «В интернете» открывает внешние результаты поиска в новой вкладке; Danya GPT пока не читает найденные страницы автоматически. Вопросы поддержки: <a href="mailto:Danyahubsupport@gmail.com">Danyahubsupport@gmail.com</a>.</div></main>
+<div class="foot">Это браузерная тестовая версия: она ищет ответы в общей базе знаний и пока не является генеративной нейросетью. Danya GPT автоматически ищет материалы в интернете и отвечает найденной информацией; отдельная кнопка запускает поиск вручную. Вопросы поддержки: <a href="mailto:Danyahubsupport@gmail.com">Danyahubsupport@gmail.com</a>.</div></main>
 <script>
 const BASE="./";
 const STOP=new Set(["что","такое","это","как","почему","зачем","когда","где","кто","чем","для","про","об","в","во","на","и","или","а","но","мне","расскажи","объясни","пожалуйста"]);
@@ -120,8 +120,34 @@ function generateMarkov(seed){
  return result;
 }
 function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind});savedChat=savedChat.slice(-MAX_CHAT_MESSAGES);persistChat()}
-function addSearchLink(query){const clean=String(query||"").trim();if(!clean){addMessage("Напиши, что нужно найти в интернете.","bot");return}const url="https://www.google.com/search?q="+encodeURIComponent(clean);const el=document.createElement("div");el.className="msg bot";el.append(document.createTextNode("Поиск по запросу «"+clean+"»: "));const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть результаты поиска";el.append(link);const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:"Поиск по запросу «"+clean+"»: "+url,kind:"bot"});savedChat=savedChat.slice(-MAX_CHAT_MESSAGES);persistChat()}
-async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.10");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.10");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая"); }catch(e){knowledge=FALLBACK_KNOWLEDGE;console.warn("Используется встроенная резервная база",e)}}
+async function searchWebAnswer(query){
+ const clean=String(query||"").trim();
+ if(!clean)return null;
+ const endpoints=["https://ru.wikipedia.org/w/api.php","https://en.wikipedia.org/w/api.php"];
+ for(const endpoint of endpoints){
+  try{
+   const url=endpoint+"?action=query&generator=search&gsrsearch="+encodeURIComponent(clean)+"&gsrlimit=3&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
+   const response=await fetch(url,{headers:{"Accept":"application/json"}});
+   if(!response.ok)continue;
+   const data=await response.json();
+   const pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||99)-(b.index||99));
+   const useful=pages.filter(p=>p.extract&&p.extract.trim());
+   if(!useful.length)continue;
+   const first=useful[0];
+   const excerpt=first.extract.replace(/\s+/g," ").trim().slice(0,1800);
+   const related=useful.slice(1).map(p=>"• "+p.title+" — "+(p.extract||"").replace(/\s+/g," ").trim().slice(0,260)).join("\\n");
+   const lang=endpoint.includes("ru.")?"ru":"en";
+   return "Нашёл информацию в интернете (поиск по Википедии):\\n\\n"+first.title+"\\n"+excerpt+(related?"\\n\\nЕщё по теме:\\n"+related:"")+"\\n\\nИсточник: https://"+lang+".wikipedia.org/wiki/"+encodeURIComponent(first.title.replace(/ /g,"_"));
+  }catch(error){console.warn("Онлайн-поиск недоступен:",error)}
+ }
+ return null;
+}
+async function answerWithSearch(query){
+ const result=await searchWebAnswer(query);
+ if(result){addMessage(result,"bot");return true}
+ return false;
+}
+async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.11");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.10");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая"); }catch(e){knowledge=FALLBACK_KNOWLEDGE;console.warn("Используется встроенная резервная база",e)}}
 function smallTalkReply(message){
  const q=String(message).toLowerCase().replace(/ё/g,"е").replace(/[!?.,;:()]+/g," ").replace(/\s+/g," ").trim();
  const patterns=[
@@ -137,7 +163,7 @@ function smallTalkReply(message){
  for(const [pattern,replies] of patterns)if(pattern.test(q))return replies[Math.floor(Math.random()*replies.length)];
  return null;
 }
-document.getElementById("form").addEventListener("submit",e=>{e.preventDefault();const input=document.getElementById("question"),q=input.value.trim();if(!q)return;addMessage(q,"user");input.value="";const searchMatch=q.match(/^(?:поиск|найди в интернете|найди в сети|ищи в интернете)[: ]+(.+)$/i);if(searchMatch){addSearchLink(searchMatch[1]);return}const low=q.toLowerCase().replace(/ё/g,"е").trim();let reply=null;
+document.getElementById("form").addEventListener("submit",e=>{e.preventDefault();const input=document.getElementById("question"),q=input.value.trim();if(!q)return;addMessage(q,"user");input.value="";const searchMatch=q.match(/^(?:поиск|найди в интернете|найди в сети|ищи в интернете)[: ]+(.+)$/i);if(searchMatch){const found=await answerWithSearch(searchMatch[1]);if(!found)addMessage("Не удалось получить результаты из интернета. Проверь подключение и попробуй ещё раз.","bot");return}const low=q.toLowerCase().replace(/ё/g,"е").trim();let reply=null;
 if(/^(сгенерируй|марков)[: ]/i.test(q)){const seed=q.replace(/^(сгенерируй|марков)[: ]*/i,"");reply="Экспериментальная генерация цепью Маркова (текст может быть бессвязным и не является проверенным фактом):\\n\\n"+generateMarkov(seed)}
 else if(/^(запомни|сохрани)[: ]/i.test(q)){reply=rememberNote(q.replace(/^(запомни|сохрани)[: ]*/i,""))}
 else if(/^(что ты помнишь|покажи память|мои заметки|моя память)$/i.test(low)){reply=memoryReply()}
@@ -146,11 +172,12 @@ else if(/^(очисти память|удали всю память)$/i.test(low
 else if(/^(очисти чат|удали историю чата)$/i.test(low)){savedChat=[];persistChat();document.getElementById("messages").replaceChildren();reply="История чата очищена."}
 if(reply){addMessage(reply,"bot");return}
 const greeting=smallTalkReply(q);if(greeting){addMessage(greeting,"bot");return}
+const webFound=await answerWithSearch(q);if(webFound)return;
 if(isFollowUp(q)&&lastMatch){addMessage("Мы говорили о понятии «"+lastMatch.term+"».\\n\\n"+lastMatch.definition+"\\n\\nМоя база пока содержит краткие определения, поэтому дополнительных подробностей без источника я не буду выдумывать.","bot");return}
 if(!Object.keys(knowledge).length){addMessage("База знаний пока не загружена. Попробуй обновить страницу чуть позже.","bot");return}
 const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей личной памяти записано:\\n"+remembered,"bot");return}const several=multiMatch(q);if(several){saveContext(several[several.length-1]);addMessage("Нашёл несколько связанных понятий:\\n\\n"+several.map((m,i)=>(i+1)+". "+m.term+"\\n"+m.definition).join("\\n\\n"),"bot");return}const match=bestMatch(q);if(match){saveContext(match);addMessage(match.term+"\\n\\n"+match.definition,"bot")}else addMessage("Я пока не нашёл подходящее понятие в своей базе знаний. Попробуй задать вопрос иначе или спросить о конкретном термине. Можешь также сохранить личную заметку командой «запомни: ...».","bot")
 });
-document.getElementById("search-web").addEventListener("click",()=>{const input=document.getElementById("question"),q=input.value.trim();if(!q){addMessage("Сначала напиши запрос в поле ввода, затем нажми «В интернете».","bot");input.focus();return}addMessage(q,"user");input.value="";addSearchLink(q)});
+document.getElementById("search-web").addEventListener("click",async()=>{const input=document.getElementById("question"),q=input.value.trim();if(!q){addMessage("Сначала напиши запрос в поле ввода, затем нажми «В интернете».","bot");input.focus();return}addMessage(q,"user");input.value="";const found=await answerWithSearch(q);if(!found)addMessage("Не удалось получить результаты из интернета. Проверь подключение и попробуй ещё раз.","bot")});
 restoreChat();
 restoreContext();
 loadKnowledge();
