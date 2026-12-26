@@ -76,6 +76,9 @@ jobs:
           python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/validation.txt --device cpu | tee evaluation.txt
           python evaluate_core.py --model danya_gpt_core.pt --data data/prepared/test.txt --device cpu | tee test_evaluation.txt
 
+      - name: Generate fixed Russian dialogue samples
+        run: python evaluate_generation.py --model danya_gpt_core.pt --out generation_samples.txt --tokens 64
+
       - name: Export browser model
         run: python export_browser_model.py --model danya_gpt_core.pt --out browser_model.json
 
@@ -99,5 +102,6 @@ jobs:
             data/tokenizer.json
             evaluation.txt
             test_evaluation.txt
+            generation_samples.txt
           if-no-files-found: error
           retention-days: 30
