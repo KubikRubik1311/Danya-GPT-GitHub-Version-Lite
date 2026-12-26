@@ -49,7 +49,7 @@ jobs:
 
       - name: Prepare training corpus
         run: |
-          python prepare_corpus.py --input data/train.txt data/instruction_train.txt --output-dir data/prepared
+          python prepare_corpus.py --input data/train.txt data/instruction_train.txt data/expanded_dialogues_2000.txt --output-dir data/prepared
 
       - name: Download previous checkpoint when resuming
         if: ${{ inputs.resume_run_id != '' }}
