@@ -1,64 +1,43 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101522">
-  <link rel="manifest" href="manifest.webmanifest">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <meta name="description" content="Danya GPT: GitHub Version Lite — лёгкая самостоятельная версия ИИ-помощника.">
-  <title>Danya GPT — GitHub Version Lite</title>
-  <style>
-    :root{color-scheme:dark;--bg:#0b1020;--line:#26334d;--text:#eef3ff;--muted:#a9b5ca;--blue:#6ea8ff;--cyan:#67e4d1}
-    *{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 75% 0%,#1b3156 0,transparent 42%),var(--bg);color:var(--text);line-height:1.6}
-    a{color:inherit}.wrap{width:min(1040px,calc(100% - 36px));margin:auto}header{padding:22px 0;border-bottom:1px solid #ffffff12}.nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
-    .brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:.2px}.brand-icon{width:44px;height:44px;border-radius:13px;object-fit:cover;box-shadow:0 0 18px #168cff55}
-    .tag{font-size:13px;color:var(--muted)}.hero{padding:86px 0 64px;max-width:780px}.eyebrow{display:inline-block;padding:6px 11px;border:1px solid #6ea8ff55;border-radius:999px;color:#a9caff;font-size:13px}
-    h1{font-size:clamp(38px,7vw,68px);line-height:1.04;letter-spacing:-2px;margin:20px 0}h1 span{background:linear-gradient(90deg,#8dbaff,#72e8d8);background-clip:text;color:transparent}
-    .lead{font-size:18px;color:var(--muted);max-width:670px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 18px;border-radius:12px;font-weight:700;border:1px solid var(--line);background:#18243a}
-    .btn.primary{background:linear-gradient(100deg,#80b4ff,#72e8d8);color:#071321;border:0}.section{padding:34px 0}h2{font-size:25px;margin:0 0 18px;letter-spacing:-.5px}
-    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{padding:20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#172238,#10182a)}
-    .card h3{margin:0 0 8px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:14px}.about{padding:22px;border:1px solid var(--line);border-radius:16px;background:#111a2b;color:var(--muted)}.about strong{color:var(--text)}
-    footer{margin-top:54px;padding:24px 0 34px;border-top:1px solid #ffffff12;color:var(--muted);font-size:13px}@media(max-width:700px){.hero{padding:62px 0 42px}.grid{grid-template-columns:1fr}h1{letter-spacing:-1.3px}.nav{align-items:flex-start;flex-direction:column}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d19">
+<meta name="description" content="Danya GPT Lite — самостоятельный ИИ-проект. Скачать на Android, Windows и установить на iPhone.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Danya GPT Lite — официальный сайт проекта</title>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#111d30;--line:#293d58;--text:#edf4ff;--muted:#a3b2c8;--blue:#8dbaff;--mint:#72e8d8}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#1b416b88,transparent 37%),radial-gradient(ellipse at 90% 22%,#17605a35,transparent 32%),var(--bg);color:var(--text);font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{width:min(1060px,calc(100% - 36px));margin:auto}
+header{position:sticky;top:0;z-index:5;border-bottom:1px solid #ffffff15;background:#080e1bdc;backdrop-filter:blur(16px)}
+.nav{min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;align-items:center;gap:12px;font-weight:850;font-size:17px}.brand img{width:42px;height:42px;border-radius:13px;border:1px solid #8dbaff55}.brand small{display:block;color:var(--muted);font-size:11px;font-weight:600}.navlinks{display:flex;gap:20px;color:#b9c9df;font-size:13px}.navlinks a:hover{color:var(--mint)}
+.hero{padding:90px 0 65px;max-width:790px}.eyebrow{display:inline-flex;padding:6px 12px;border:1px solid #6ea8ff55;border-radius:99px;color:#b7d4ff;font-size:12px;font-weight:700;letter-spacing:.3px}
+h1{font-size:clamp(42px,8vw,72px);line-height:1.02;letter-spacing:-2.8px;margin:20px 0 17px}h1 span{background:linear-gradient(100deg,#9bc4ff,#72e8d8);background-clip:text;color:transparent}
+.lead{max-width:690px;color:var(--muted);font-size:18px;margin:0}.hero-actions{display:flex;flex-wrap:wrap;gap:11px;margin-top:27px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 17px;border-radius:12px;border:1px solid var(--line);background:#15243a;color:#dceaff;font-weight:750;font-size:13px;transition:.18s}.btn:hover{transform:translateY(-2px);border-color:#6e9dce}.btn.primary{border:0;background:linear-gradient(105deg,#8dbaff,#72e8d8);color:#071321}
+.section{padding:36px 0;scroll-margin-top:90px}.section-heading{margin-bottom:20px}.section-heading h2{font-size:27px;letter-spacing:-.7px;margin:0 0 5px}.section-heading p{margin:0;color:var(--muted);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{min-height:218px;padding:21px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#142238,#0e1727);display:flex;flex-direction:column;align-items:flex-start}.card .symbol{width:40px;height:40px;display:grid;place-items:center;border-radius:13px;background:#203956;color:var(--mint);font-size:19px;margin-bottom:15px}.card h3{font-size:17px;margin:0 0 7px}.card p{margin:0 0 17px;color:var(--muted);font-size:13px}.card .btn{margin-top:auto}
+.about{padding:24px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(130deg,#14243a,#101929)}.about p{margin:8px 0;color:var(--muted);max-width:800px}.about strong{color:var(--text)}
+.chat-card{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:23px;border:1px solid #3a5877;border-radius:18px;background:linear-gradient(110deg,#142a43,#10212c)}.chat-card h3{margin:0 0 5px}.chat-card p{margin:0;color:var(--muted);font-size:13px}
+footer{margin-top:54px;padding:24px 0 35px;border-top:1px solid #ffffff15;color:var(--muted);font-size:12px}
+@media(max-width:720px){.nav{min-height:64px}.navlinks{gap:11px;font-size:11px}.brand{font-size:14px}.brand img{width:36px;height:36px}.hero{padding:65px 0 46px}h1{letter-spacing:-1.6px}.lead{font-size:15px}.cards{grid-template-columns:1fr}.card{min-height:0}.chat-card{align-items:flex-start;flex-direction:column}.section{padding:27px 0}}
+@media(max-width:430px){.wrap{width:calc(100% - 24px)}.navlinks a:nth-child(2){display:none}.hero-actions .btn{width:100%}}
+</style>
 </head>
 <body>
-  <header><div class="wrap nav"><div class="brand"><img class="brand-icon" src="icon.svg" alt=""><div>Danya GPT<div class="tag">GitHub Version Lite</div></div></div><div class="tag">Независимый проект · Lite</div></div></header>
-  <main class="wrap">
-    <section class="hero"><div class="eyebrow">Лёгкая самостоятельная версия</div><h1>Знакомься с <span>Danya GPT</span></h1>
-      <p class="lead">Danya GPT: GitHub Version Lite — отдельная лёгкая программа-помощник с собственной архитектурой и общей базой знаний, которая развивается вместе с проектом.</p>
-      <div class="actions"><a class="btn primary" href="online.html">Опробовать ИИ</a><button class="btn" id="install-app" type="button" hidden>Установить на телефон</button><a class="btn" href="https://github.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite">Открыть репозиторий</a><a class="btn" href="tutorial.html">Как установить и запустить</a><a class="btn" href="https://github.com/KubikRubik1311/Danya-Knowledge">База знаний</a></div>
-    </section>
-    <section class="section"><h2>Что умеет Lite</h2><div class="grid">
-      <article class="card"><h3>База знаний</h3><p>Загружает общие понятия из отдельного открытого GitHub-репозитория.</p></article>
-      <article class="card"><h3>Локальная память</h3><p>Может сохранять заметки на устройстве пользователя.</p></article>
-      <article class="card"><h3>Поиск в интернете</h3><p>Автоматический поиск источников, текущая погода по городу и конвертация валют через открытые API.</p></article>
-    </div></section>
-    
-    <section class="section"><h2>Отдельная версия Danya GPT</h2><div class="about"><strong>Важно:</strong> GitHub Version Lite — самостоятельная облегчённая версия. Она отличается от основной Danya GPT, которая встроена в Danya Hub вместе с другими модулями. Возможности Lite будут развиваться отдельно.</div></section>
-    <section class="section"><div class="about"><h2>Хочешь запустить Danya GPT на компьютере?</h2><p>Установи настольную версию Lite на Windows и запусти её в отдельном окне.</p><div class="actions"><a class="btn primary" href="tutorial.html">Установит и запустить на ПК</a></div><p class="tag">Откроется пошаговая инструкция. Для запуска понадобится Python 3.10 или новее.</p></div></section>
-  </main>
-  <footer><div class="wrap">Danya GPT: GitHub Version Lite · Версия 0.8.0 · <a href="mailto:Danyahubsupport@gmail.com">Поддержка: Danyahubsupport@gmail.com</a></div></footer>
-<script>
-if("serviceWorker" in navigator){
-  window.addEventListener("load",async()=>{
-    try{
-      const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
-      await registration.update();
-      registration.addEventListener("updatefound",()=>{
-        const worker=registration.installing;
-        if(worker)worker.addEventListener("statechange",()=>{
-          if(worker.state==="installed"&&navigator.serviceWorker.controller){
-            console.info("Danya GPT: обновление приложения установлено.");
-          }
-        });
-      });
-    }catch(err){console.warn("PWA недоступна:",err);}
-  });
-}
-let installPrompt;const installButton=document.getElementById("install-app");window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;installButton.hidden=false;});installButton.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installButton.hidden=true;});window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
-</script>
+<header><div class="wrap nav"><a class="brand" href="index.html"><img src="icon.svg" alt=""><span>Danya GPT<small>GITHUB VERSION LITE</small></span></a><nav class="navlinks"><a href="#downloads">Скачать</a><a href="#about">О проекте</a><a href="online.html">Чат</a></nav></div></header>
+<main class="wrap">
+<section class="hero"><span class="eyebrow">НЕЗАВИСИМЫЙ ПРОЕКТ · LITE</span><h1>Проект <span>Danya GPT Lite</span></h1><p class="lead">Собственный компактный ИИ-помощник: чат, поиск информации и база знаний. Выбирай устройство и запускай свою версию.</p><div class="hero-actions"><a class="btn primary" href="online.html">Открыть чат</a><a class="btn" href="#downloads">Скачать Danya GPT</a></div></section>
+<section class="section" id="downloads"><div class="section-heading"><h2>Скачать Danya GPT Lite</h2><p>Выбери устройство — для каждой платформы своя инструкция.</p></div><div class="cards">
+<article class="card"><div class="symbol">▣</div><h3>Скачать на Android</h3><p>Мобильная веб-версия. Открой приложение в браузере и добавь его на главный экран, чтобы пользоваться почти как обычным приложением.</p><a class="btn primary" href="online.html">Открыть Android-версию</a></article>
+<article class="card"><div class="symbol">▰</div><h3>Скачать на ПК</h3><p>Полная настольная версия для Windows. Скачай архив проекта, распакуй его и запусти start.bat.</p><a class="btn primary" href="https://github.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite/archive/refs/heads/main.zip">Скачать для Windows (.zip)</a></article>
+<article class="card"><div class="symbol">◉</div><h3>Скачать на iPhone</h3><p>Установка через Safari — без App Store. Добавь веб-приложение Danya GPT Lite на экран «Домой».</p><a class="btn primary" href="iphone.html">Туториал для iPhone</a></article>
+</div></section>
+<section class="section" id="about"><div class="section-heading"><h2>Про проект</h2></div><div class="about"><strong>Danya GPT: GitHub Version Lite</strong><p>Это отдельная облегчённая версия Danya GPT, которая развивается самостоятельно. Она включает веб-чат, поиск по интернету, общую базу знаний и экспериментальное собственное генеративное ядро.</p><p>Lite отличается от полной Danya GPT, встроенной в Danya Hub. Здесь — компактная версия проекта, которую можно открыть на телефоне или установить на компьютер.</p><p><a href="https://github.com/KubikRubik1311/Danya-GPT-GitHub-Version-Lite" style="color:#9bc4ff">Исходный код и файлы проекта на GitHub →</a></p></div></section>
+<section class="section"><div class="chat-card"><div><h3>Попробуй Danya GPT Lite</h3><p>Привет! Напиши вопрос — посмотрим, что умеет Lite.</p></div><a class="btn primary" href="online.html">Перейти в чат →</a></div></section>
+</main>
+<footer><div class="wrap">Danya GPT · GitHub Version Lite · Версия сайта обновляется вместе с проектом · <a href="mailto:Danyahubsupport@gmail.com" style="color:#9bc4ff">Поддержка</a></div></footer>
 </body></html>
