@@ -27,9 +27,9 @@ class EvaluationTests(unittest.TestCase):
             @staticmethod
             def encode(text):
                 return list(text.encode("utf-8"))
-        metrics = evaluate_text(model, ByteTokenizer(), "Simple test text.", torch.device("cpu"))
-        self.assertEqual(metrics["tokens"], len("Simple test text.".encode("utf-8")))
-        self.assertEqual(metrics["predicted_tokens"], metrics["tokens"] - 1)
+        metrics = evaluate_text(model, ByteTokenizer(), "Пользователь: Вопрос?\nDanya GPT: Answer.", torch.device("cpu"))
+        self.assertEqual(metrics["tokens"], len("Пользователь: Вопрос?\nDanya GPT: Answer.".encode("utf-8")))
+        self.assertEqual(metrics["predicted_tokens"], len("Answer.".encode("utf-8")))
         self.assertTrue(math.isfinite(metrics["loss"]))
         self.assertTrue(math.isfinite(metrics["perplexity"]))
         self.assertGreater(metrics["perplexity"], 0)
