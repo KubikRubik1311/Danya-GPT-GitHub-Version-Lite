@@ -1,4 +1,4 @@
-"""Clean, deduplicate and split a plain-text corpus without paragraph leakage."""
+"""Clean, deduplicate and split one or more UTF-8 corpus files without paragraph leakage."""
 import argparse
 import hashlib
 import random
@@ -73,7 +73,7 @@ def write_splits(splits, output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description="Подготовка текстового корпуса Danya GPT")
-    parser.add_argument("--input", required=True, help="Исходный UTF-8 текстовый файл")
+    parser.add_argument("--input", nargs="+", required=True, help="Один или несколько UTF-8 файлов")
     parser.add_argument("--output-dir", default="data/prepared")
     parser.add_argument("--min-chars", type=int, default=20)
     parser.add_argument("--validation-ratio", type=float, default=0.05)
@@ -81,10 +81,13 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    source = Path(args.input)
-    if not source.is_file():
-        parser.error(f"Файл не найден: {source}")
-    raw = source.read_text(encoding="utf-8")
+    parts = []
+    for item in args.input:
+        source = Path(item)
+        if not source.is_file():
+            parser.error(f"Файл не найден: {source}")
+        parts.append(source.read_text(encoding="utf-8"))
+    raw = "\n\n".join(parts)
     paragraphs, stats = prepare_paragraphs(raw, args.min_chars)
     if len(paragraphs) < 3:
         parser.error("Нужно минимум три уникальных абзаца подходящей длины.")
@@ -93,14 +96,15 @@ def main():
     )
     output = write_splits(splits, args.output_dir)
     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
-    print(f"Исходный SHA-256: {digest}")
+    print(f"Исходных файлов: {len(args.input)}")
+    print(f"Общий SHA-256: {digest}")
     print(f"Уникальных абзацев: {len(paragraphs)}")
     print(f"Удалено повторов: {stats['duplicates']}; коротких фрагментов: {stats['too_short']}")
     for name, items in splits.items():
         chars = sum(len(item) for item in items)
         print(f"{name}: {len(items)} абз., {chars} символов")
     print(f"Файлы сохранены в: {output.resolve()}")
-    print("Проверь лицензии, точность, приватность и отсутствие пересечений перед обучением.")
+    print("Проверь лицензии, точность, приватность и отсутствие смысловых дубликатов перед обучением.")
 
 
 if __name__ == "__main__":
