@@ -419,7 +419,7 @@ document.getElementById("form").addEventListener("submit",async e=>{e.preventDef
 if(schoolModulePending){
  const low=q.toLowerCase().replace(/ё/g,"е").trim();
  if(["да","ага","конечно","запускай","включай","давай"].includes(low)){
-  try{await import("./school_mode.js?v=1.0.1");schoolTutor=new window.DanyaSchoolTutor(true);schoolModulePending=false;const firstStep=schoolTutor.handle(schoolPendingTask);schoolPendingTask="";addMessage("Школьный модуль установлен и включён.\\n"+(firstStep||"Напиши, с чего хочешь начать."),"bot");return}
+  try{await import("./school_mode.js?v=1.0.1");schoolTutor=new window.DanyaSchoolTutor(true);schoolModulePending=false;const firstStep=schoolTutor.handle(schoolPendingTask);schoolPendingTask="";addMessage("Школьный модуль установлен и включён.\n"+(firstStep||"Напиши, с чего хочешь начать."),"bot");return}
   catch(err){schoolModulePending=false;addMessage("Не удалось установить школьный модуль: "+(err.message||err),"bot");return}
  }
  if(["нет","не надо","отмена","обычный режим"].includes(low)){schoolModulePending=false;schoolPendingTask="";addMessage("Хорошо, продолжаем в обычном режиме.","bot");return}
