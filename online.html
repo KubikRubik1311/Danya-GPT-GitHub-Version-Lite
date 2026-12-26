@@ -160,15 +160,15 @@ async function searchWebAnswer(query){
  ];
  const searches=await Promise.allSettled(endpoints.map(async source=>{
   const url=source.url+"?action=query&generator=search&gsrsearch="+encodeURIComponent(clean)+"&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
-  const response=await fetch(url,{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(9000)});
+  const response=await fetch(url,{headers:{"Accept":"application/json"},});
   if(!response.ok)throw Error("HTTP "+response.status);
   const data=await response.json();
   return Object.values(data.query?.pages||{}).map(page=>({
    title:String(page.title||"").trim(),
-   extract:String(page.extract||"").replace(/\\s+/g," ").trim().slice(0,1250),
+   extract:String(page.extract||"").replace(/\s+/g," ").trim().slice(0,1250),
    url:String(page.fullurl||""),
    lang:source.lang
-  })).filter(item=>item.title&&item.extract&&/^https:\\/\\/(ru|en)\\.wikipedia\\.org\\//i.test(item.url));
+  })).filter(item=>item.title&&item.extract&&(item.url.startsWith("https://ru.wikipedia.org/")||item.url.startsWith("https://en.wikipedia.org/")));
  }));
  const results=[];
  for(const item of searches)if(item.status==="fulfilled")for(const page of item.value){
