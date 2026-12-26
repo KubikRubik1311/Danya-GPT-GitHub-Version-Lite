@@ -33,5 +33,19 @@ class SchoolTutorTests(unittest.TestCase):
         self.assertIn("выключен", tutor.handle("Выключи школьный режим"))
 
 
+    def test_guides_addition_without_revealing_result_first(self):
+        tutor = SchoolTutor()
+        tutor.active = True
+        first = tutor.handle("Реши 24 + 18")
+        self.assertIn("20 + 10", first)
+        self.assertNotIn("42", first)
+        second = tutor.handle("30")
+        self.assertIn("4 + 8", second)
+        third = tutor.handle("12")
+        self.assertIn("30 + 12", third)
+        final = tutor.handle("42")
+        self.assertIn("Ты сам получил 42", final)
+
+
 if __name__ == "__main__":
     unittest.main()
