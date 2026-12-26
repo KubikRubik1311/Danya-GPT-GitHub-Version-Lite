@@ -46,6 +46,7 @@ class DanyaGPT:
         self.school_pending = False
         self.school_pending_task = ""
         self._build_ui()
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._load_startup()
 
     def _build_ui(self):
@@ -146,6 +147,12 @@ class DanyaGPT:
         url = "https://www.google.com/search?q=" + quote_plus(query)
         opened = webbrowser.open_new_tab(url)
         self._say("Открыл результаты поиска в браузере. Я пока не читаю страницы автоматически." if opened else "Не получилось открыть браузер автоматически. Попробуй скопировать запрос: " + query, "bot")
+
+    def _on_close(self):
+        # Remove the temporary module even if the app closes before manual deactivation.
+        if self.school_module is not None or SCHOOL_MODULE_FILE.exists():
+            self._remove_school_module()
+        self.root.destroy()
 
     def _install_school_module(self):
         """Download the optional tutor only when the user explicitly activates it."""
