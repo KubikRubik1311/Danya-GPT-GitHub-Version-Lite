@@ -10,6 +10,7 @@ class SchoolTutor:
         self.pending = False
         self.active = False
         self.topic = ""
+        self.arithmetic = None
 
     @staticmethod
     def looks_like_school_task(message):
@@ -33,6 +34,28 @@ class SchoolTutor:
                 return None
             return "Запустить школьный режим? Ответь «да» или «нет»."
         if self.active:
+            if self.arithmetic:
+                state = self.arithmetic
+                if low == "подсказка":
+                    return state["hint"]
+                if not re.fullmatch(r"\d+", low):
+                    return "Для этого шага напиши только число. Если затрудняешься, напиши «подсказка»."
+                answer = int(low)
+                expected = state["expected"]
+                if answer != expected:
+                    return f"Пока не совпало. Проверь вычисление: {state['hint']} Попробуй ещё раз."
+                if state["stage"] == "tens":
+                    state["stage"] = "ones"
+                    state["expected"] = state["ones"]
+                    state["hint"] = f"Теперь сложи единицы: {state['a'] % 10} + {state['b'] % 10}."
+                    return f"Верно! Теперь единицы: сколько будет {state['a'] % 10} + {state['b'] % 10}?"
+                if state["stage"] == "ones":
+                    state["stage"] = "combine"
+                    state["expected"] = state["tens"] + state["ones"]
+                    state["hint"] = f"Сложи результаты: {state['tens']} + {state['ones']}."
+                    return f"Отлично! Осталось объединить части. Сколько будет {state['tens']} + {state['ones']}?"
+                self.arithmetic = None
+                return f"Правильно! Ты сам получил {expected}. Почему здесь удобно было разделить числа на десятки и единицы?"
             if low in {"выключи школьный режим", "выйти из школьного режима", "обычный режим"}:
                 self.active = False
                 return "Школьный режим выключен. Возвращаемся к обычному общению."
@@ -45,6 +68,15 @@ class SchoolTutor:
             if any(w in low for w in ("готовый ответ", "реши полностью", "просто ответ")):
                 return ("Могу разобрать исходное задание вместе с тобой, но по одному шагу. "
                         "Напиши, какие данные даны и что требуется найти.")
+            addition = re.search(r"(\d+)\s*\+\s*(\d+)", text)
+            if addition:
+                a, b = map(int, addition.groups())
+                tens = (a // 10) * 10 + (b // 10) * 10
+                ones = (a % 10) + (b % 10)
+                self.arithmetic = {"a": a, "b": b, "tens": tens, "ones": ones,
+                                   "stage": "tens", "expected": tens,
+                                   "hint": f"Сложи десятки отдельно: {a // 10 * 10} + {b // 10 * 10}."}
+                return f"Разберём {a} + {b} по частям. Сначала сложи десятки отдельно: сколько будет {a // 10 * 10} + {b // 10 * 10}? Напиши результат."
             return ("Хорошее начало. Объясни, почему ты выбрал именно этот шаг. "
                     "Я проверю рассуждение и дам следующую подсказку, если понадобится.")
         if self.looks_like_school_task(text):
