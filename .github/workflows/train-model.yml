@@ -17,6 +17,9 @@ on:
         description: "Необязательно: ID предыдущего успешного запуска для продолжения обучения"
         required: false
         type: string
+  push:
+    paths:
+      - ".github/run-training-now"
 
 permissions:
   contents: read
@@ -60,12 +63,12 @@ jobs:
       - name: Train from scratch
         if: ${{ inputs.resume_run_id == '' }}
         run: |
-          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps }} --block-size 64 --batch-size 2 --width 32 --heads 4 --layers 2 --vocab-size 512 --eval-every 100 --checkpoint-every 100 --device cpu
+          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps || '300' }} --block-size 64 --batch-size 2 --width 32 --heads 4 --layers 2 --vocab-size 512 --eval-every 100 --checkpoint-every 100 --device cpu
 
       - name: Continue training from checkpoint
         if: ${{ inputs.resume_run_id != '' }}
         run: |
-          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --resume resume/danya_gpt_core.pt --steps ${{ inputs.steps }} --batch-size 2 --eval-every 100 --checkpoint-every 100 --device cpu
+          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --resume resume/danya_gpt_core.pt --steps ${{ inputs.steps || '300' }} --batch-size 2 --eval-every 100 --checkpoint-every 100 --device cpu
 
       - name: Evaluate model
         run: |
