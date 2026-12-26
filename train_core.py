@@ -94,7 +94,7 @@ def restore_rng(checkpoint):
     cuda_state = state.get("cuda")
     if cuda_state and torch.cuda.is_available():
         try:
-            torch.cuda.set_rng_state_all(cuda_state)
+            torch.cuda.set_rng_state_all([item.cpu() for item in cuda_state])
         except (RuntimeError, ValueError):
             warnings.warn("Не удалось восстановить CUDA RNG; продолжение будет не полностью воспроизводимым.")
 
