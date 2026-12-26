@@ -285,61 +285,113 @@ async function utilityAnswer(query){
 
 async function searchWebAnswer(query){
  const clean=String(query||"").trim();if(!clean)return null;
- const wikipedia=[],wikiSources=[{url:"https://ru.wikipedia.org/w/api.php",lang:"ru"},{url:"https://en.wikipedia.org/w/api.php",lang:"en"}];
+ const isFortnite=/fortnite|фортнайт/i.test(clean);
+ const tokens=clean.toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu)||[];
+ const stop=new Set(["что","это","как","где","когда","почему","кто","какой","какая","какие","про","для","или","есть","был","была","были","the","and","for","with","what","who","when","where","how","does","about"]);
+ const terms=[...new Set(tokens.filter(x=>!stop.has(x)))];
+ const wikiSources=[{url:"https://ru.wikipedia.org/w/api.php",lang:"ru"},{url:"https://en.wikipedia.org/w/api.php",lang:"en"}];
  const wikiAttempts=await Promise.allSettled(wikiSources.map(async source=>{
-  const url=source.url+"?action=query&generator=search&gsrsearch="+encodeURIComponent(clean)+"&gsrlimit=5&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
+  const url=source.url+"?action=query&generator=search&gsrsearch="+encodeURIComponent(clean)+"&gsrlimit=4&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
   const response=await fetch(url,{headers:{"Accept":"application/json"}});if(!response.ok)throw Error("Wikipedia HTTP "+response.status);
-  const data=await response.json();return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\s+/g," ").trim().slice(0,1250),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://"));
+  const data=await response.json();return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\\s+/g," ").trim().slice(0,1800),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")",domain:"wikipedia.org"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://"));
  }));
- wikiAttempts.forEach(x=>{if(x.status==="fulfilled")wikipedia.push(...x.value)});
+ const wiki=wikiAttempts.filter(x=>x.status==="fulfilled").flatMap(x=>x.value);
  let google=[];
+ const googleQuery=isFortnite?clean+" (site:fortnite.com OR site:fortnite.gg OR site:fortnite.fandom.com OR site:liquipedia.net/fortnite) ":clean;
  try{
-  const response=await fetch("https://r.jina.ai/http://www.google.com/search?udm=14&q="+encodeURIComponent(clean),{headers:{"Accept":"text/plain"}});
+  const response=await fetch("https://r.jina.ai/http://www.google.com/search?udm=14&q="+encodeURIComponent(googleQuery),{headers:{"Accept":"text/plain"}});
   if(response.ok){
-   const lines=(await response.text()).slice(0,45000).split(/\r?\n/),seen=new Set();
-   for(let i=0;i<lines.length&&google.length<10;i++){
-    const m=lines[i].match(/\[([^\]]{3,180})\]\((https?:\/\/[^)]+)\)/);if(!m)continue;
+   const lines=(await response.text()).slice(0,55000).split(/\\r?\\n/),seen=new Set();
+   for(let i=0;i<lines.length&&google.length<12;i++){
+    const m=lines[i].match(/\\[([^\\]]{3,180})\\]\\((https?:\\/\\/[^)]+)\\)/);if(!m)continue;
     const title=m[1].trim(),url=m[2].trim();
-    if(/google\.|googleusercontent|jina\.ai|accounts\.google/i.test(url)||seen.has(url)||!/^https?:\/\//i.test(url))continue;
-    seen.add(url);const snippet=lines.slice(i+1,i+4).join(" ").replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,"$1").replace(/[*#>]/g," ").replace(/\s+/g," ").trim().slice(0,850);
-    google.push({title,extract:snippet||"Google нашёл страницу по запросу; открой источник для проверки содержания.",url,source:"Google Search"});
+    if(/google\\.|googleusercontent|jina\\.ai|accounts\\.google/i.test(url)||seen.has(url)||!/^https?:\\/\\//i.test(url))continue;
+    let domain="";try{domain=new URL(url).hostname.replace(/^www\\./,"").toLowerCase()}catch(e){continue}
+    if(isFortnite&&!/(^|\\.)fortnite\\.com$|(^|\\.)fortnite\\.gg$|(^|\\.)fortnite\\.fandom\\.com$|(^|\\.)liquipedia\\.net$/.test(domain))continue;
+    seen.add(url);const snippet=lines.slice(i+1,i+5).join(" ").replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)/g,"$1").replace(/[*#>]/g," ").replace(/\\s+/g," ").trim().slice(0,1100);
+    google.push({title,extract:snippet,url,source:"Google Search · "+domain,domain});
    }
   }
  }catch(error){}
- const providers=[
-  async()=>{const response=await fetch("https://www.wikidata.org/w/api.php?action=wbsearchentities&search="+encodeURIComponent(clean)+"&language=ru&uselang=ru&limit=5&format=json&origin=*",{headers:{"Accept":"application/json"}});if(!response.ok)throw Error("Wikidata HTTP "+response.status);const data=await response.json();return(data.search||[]).map(item=>({title:String(item.label||"").trim(),extract:String(item.description||"").trim(),url:String(item.concepturi||""),source:"Wikidata"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://www.wikidata.org/entity/"));},
-  async()=>{const response=await fetch("https://api.crossref.org/works?query="+encodeURIComponent(clean)+"&rows=4&select=title,author,published,URL,container-title",{headers:{"Accept":"application/json"}});if(!response.ok)throw Error("Crossref HTTP "+response.status);const data=await response.json();return(data.message?.items||[]).map(item=>({title:String(item.title?.[0]||"").trim(),extract:[item.author?.slice(0,3).map(a=>[a.given,a.family].filter(Boolean).join(" ")).join(", "),item["container-title"]?.[0],item.published?.["date-parts"]?.[0]?.[0]||""].filter(Boolean).join(" · "),url:String(item.URL||""),source:"Crossref · научные публикации"})).filter(x=>x.title&&x.url.startsWith("https://"));},
-  async()=>{const response=await fetch("https://api.openalex.org/works?search="+encodeURIComponent(clean)+"&per-page=4&select=id,title,publication_year",{headers:{"Accept":"application/json"}});if(!response.ok)throw Error("OpenAlex HTTP "+response.status);const data=await response.json();return(data.results||[]).map(item=>({title:String(item.title||"").trim(),extract:item.publication_year?"Год публикации: "+item.publication_year:"",url:String(item.id||""),source:"OpenAlex · научные публикации"})).filter(x=>x.title&&x.url.startsWith("https://"));}
- ];
- const isFortnite=/fortnite|фортнайт/i.test(clean);
- const attempts=isFortnite?[]:await Promise.allSettled(providers.map(fn=>fn())),extras=attempts.filter(x=>x.status==="fulfilled").flatMap(x=>x.value);
- const results=[],seenTitles=new Set(),seenUrls=new Set();
- const ordered=isFortnite?[...google,...wikipedia]:[...wikipedia,...google,...extras];
- for(const item of ordered){const title=item.title.toLocaleLowerCase();if(seenTitles.has(title)||seenUrls.has(item.url))continue;seenTitles.add(title);seenUrls.add(item.url);results.push(item);if(results.length>=(isFortnite?5:14))break;}
- return results;
-}
-function addSearchResults(results,query){
- const box=document.getElementById("messages"),message=document.createElement("div");message.className="msg bot";message.style.maxWidth="min(94%,760px)";
- const heading=document.createElement("strong");heading.textContent=/fortnite|фортнайт/i.test(query)?"Поиск по Fortnite":"Результаты интернет-поиска";message.append(heading);
- const note=document.createElement("p");note.textContent=/fortnite|фортнайт/i.test(query)?"Запрос: "+query+" · Приоритет — страницы с информацией именно о Fortnite; посторонняя база понятий и научные каталоги отключены.":"Запрос: "+query+" · Сначала проверена Википедия, затем выполнен расширенный поиск Google и сверка с дополнительными источниками.";note.style.margin="5px 0 12px";message.append(note);
- const isFortnite=/fortnite|фортнайт/i.test(query);
- const localMatch=isFortnite?null:bestMatch(query);
- if(localMatch){
-  const own=document.createElement("div");own.style.cssText="padding:10px 0;border-top:1px solid #ffffff20";
-  const ownTitle=document.createElement("strong");ownTitle.textContent="Сверка с базой Danya GPT: "+localMatch.term;
-  const ownText=document.createElement("p");ownText.textContent=localMatch.definition;ownText.style.cssText="margin:5px 0 0;color:#d5dfef;font-size:13px";
-  const externalText=results.map(x=>x.title+" "+x.extract).join(" ").toLocaleLowerCase();
-  const tokens=String(localMatch.definition||"").toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>=5);
-  const overlap=tokens.filter(token=>externalText.includes(token)).length,ratio=tokens.length?overlap/tokens.length:0;
-  const check=document.createElement("p");check.style.cssText="margin:6px 0 0;font-size:12px;color:#9eacc3";
-  check.textContent=results.length?(ratio>=0.25?"Сверка: есть совпадающие ключевые слова во внешних результатах. Это предварительное совпадение, не доказательство истинности.":"Сверка: явного совпадения с базой не найдено. Проверь первоисточники и возможные расхождения."):"Сверка с интернет-источниками не выполнена: результаты не получены.";
-  own.append(ownTitle,ownText,check);message.append(own);
+ // Если ограниченный поиск Fortnite не дал двух разных профильных сайтов,
+ // используем обычную выдачу Google, но всё равно оцениваем релевантность.
+ if(isFortnite&&google.length<2){
+  try{
+   const response=await fetch("https://r.jina.ai/http://www.google.com/search?udm=14&q="+encodeURIComponent(clean+" Fortnite"),{headers:{"Accept":"text/plain"}});
+   if(response.ok){
+    const lines=(await response.text()).slice(0,50000).split(/\\r?\\n/),seen=new Set(google.map(x=>x.url));
+    for(let i=0;i<lines.length&&google.length<10;i++){
+     const m=lines[i].match(/\\[([^\\]]{3,180})\\]\\((https?:\\/\\/[^)]+)\\)/);if(!m)continue;
+     const title=m[1].trim(),url=m[2].trim();if(seen.has(url)||/google\\.|jina\\.ai/i.test(url))continue;
+     let domain="";try{domain=new URL(url).hostname.replace(/^www\\./,"").toLowerCase()}catch(e){continue}
+     seen.add(url);google.push({title,extract:lines.slice(i+1,i+4).join(" ").replace(/\\s+/g," ").trim().slice(0,900),url,source:"Google Search · "+domain,domain});
+    }
+   }
+  }catch(error){}
  }
- results.slice(0,/fortnite|фортнайт/i.test(query)?3:results.length).forEach((item,index)=>{const card=document.createElement("div");card.style.cssText="padding:10px 0;border-top:1px solid #ffffff20";const link=document.createElement("a");link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=(index+1)+". "+item.title;link.style.cssText="font-weight:750;color:#9bc5ff";const source=document.createElement("div");source.textContent=item.source||"Внешний источник";source.style.cssText="margin-top:3px;color:#9eacc3;font-size:11px";const excerpt=document.createElement("p");excerpt.textContent=item.extract;excerpt.style.cssText="margin:5px 0 0;color:#d5dfef;font-size:13px";card.append(link,source,excerpt);message.append(card);});
- const footer=document.createElement("p");footer.textContent="Порядок поиска: Wikipedia → Google Search → дополнительные источники (Wikidata, Crossref, OpenAlex). Сверка с базой Danya GPT показывает совпадение формулировок, а не гарантирует достоверность; важные факты проверяй по первичным источникам.";footer.style.cssText="margin:10px 0 0;color:#9eacc3;font-size:12px";message.append(footer);box.append(message);box.scrollTop=box.scrollHeight;savedChat.push({text:"Результаты интернет-поиска: "+query,kind:"bot"});
+ const candidates=[...wiki,...google];
+ const unique=[],seenUrls=new Set();
+ for(const item of candidates){if(seenUrls.has(item.url))continue;seenUrls.add(item.url);unique.push(item)}
+ if(!unique.length)return null;
+ const domainWeight=domain=>isFortnite?(
+  /(^|\\.)epicgames\\.com$|(^|\\.)fortnite\\.com$/.test(domain)?7:
+  /(^|\\.)fortnite\\.gg$/.test(domain)?6:
+  /(^|\\.)fortnite\\.fandom\\.com$|(^|\\.)liquipedia\\.net$/.test(domain)?5:0
+ ):domain==="wikipedia.org"?4:0;
+ const scoreText=text=>{
+  const hay=String(text||"").toLocaleLowerCase();
+  let score=0;for(const term of terms)if(hay.includes(term))score+=Math.min(3,term.length/4);
+  return score;
+ };
+ // Fetch the actual page text for the strongest candidates, rather than trusting
+ // search-result titles alone.
+ const prelim=unique.map(item=>({...item,score:scoreText(item.title+" "+item.extract)+domainWeight(item.domain)}))
+  .sort((a,b)=>b.score-a.score).slice(0,isFortnite?6:5);
+ const inspected=await Promise.allSettled(prelim.map(async item=>{
+  try{
+   const page=await fetch("https://r.jina.ai/https://"+item.url.replace(/^https?:\\/\\//i,""),{headers:{"Accept":"text/plain"}});
+   if(!page.ok)return item;
+   const body=(await page.text()).replace(/\\r/g,"").slice(0,18000);
+   const paragraphs=body.split(/\\n{1,2}/).map(x=>x.replace(/[#>*_\`]/g," ").replace(/\\s+/g," ").trim()).filter(x=>x.length>90&&x.length<1400);
+   let best=paragraphs.sort((a,b)=>scoreText(b)-scoreText(a))[0]||"";
+   if(best)item.extract=best.slice(0,1150);
+   item.pageText=body;
+   item.score=scoreText(item.title+" "+item.extract+" "+body.slice(0,9000))+domainWeight(item.domain);
+   return item;
+  }catch(e){return item}
+ }));
+ const ranked=inspected.filter(x=>x.status==="fulfilled").map(x=>x.value).sort((a,b)=>b.score-a.score);
+ if(!ranked.length)return null;
+ const winner=ranked[0];
+ // Only show the winning answer. Other pages are used as independent checks,
+ // not printed as a list of competing answers.
+ const supporting=ranked.slice(1).filter(x=>scoreText(x.title+" "+x.extract)>0).slice(0,3);
+ const winnerWords=new Set((String(winner.extract||"").toLowerCase().match(/[\\p{L}\\p{N}]{4,}/gu)||[]));
+ const corroborating=supporting.filter(x=>{
+  const words=(String(x.extract||"").toLowerCase().match(/[\\p{L}\\p{N}]{4,}/gu)||[]);
+  const common=words.filter(w=>winnerWords.has(w)).length;
+  return common>=Math.min(3,Math.max(1,Math.ceil(words.length*0.12)));
+ });
+ return {query:clean,winner,sources:[winner,...supporting],checked:ranked.length,corroborating:corroborating.length,isFortnite};
+}
+function addSearchResults(result,query){
+ const box=document.getElementById("messages"),message=document.createElement("div");message.className="msg bot";message.style.maxWidth="min(94%,760px)";
+ const heading=document.createElement("strong");heading.textContent="Итог поиска";message.append(heading);
+ const note=document.createElement("p");note.textContent="Запрос: "+query+" · Сравнено источников: "+result.checked+". Выбран наиболее подходящий источник.";note.style.cssText="margin:5px 0 12px;color:#9eacc3;font-size:12px";message.append(note);
+ const answer=document.createElement("div");answer.style.cssText="padding:12px 0;border-top:1px solid #ffffff20";
+ const answerTitle=document.createElement("strong");answerTitle.textContent=result.winner.title||"Главный найденный материал";
+ const answerText=document.createElement("p");answerText.textContent=result.winner.extract||"Источник найден, но не удалось извлечь содержательный фрагмент. Открой страницу для чтения.";answerText.style.cssText="margin:7px 0 0;color:#e5edf8;line-height:1.55";
+ const source=document.createElement("a");source.href=result.winner.url;source.target="_blank";source.rel="noopener noreferrer";source.textContent="Открыть выбранный источник";source.style.cssText="display:inline-block;margin-top:8px;color:#9bc5ff;font-weight:700";
+ answer.append(answerTitle,answerText,source);message.append(answer);
+ const check=document.createElement("p");check.textContent=result.corroborating>0?"Дополнительная проверка: ещё "+result.corroborating+" источник(а) подтвердили совпадение по ключевым фрагментам.":"Дополнительная проверка: другие страницы просмотрены, но уверенного совпадения ключевых фрагментов нет.";check.style.cssText="margin:10px 0 0;color:#9eacc3;font-size:12px";message.append(check);
+ const refs=document.createElement("p");refs.style.cssText="margin:7px 0 0;color:#9eacc3;font-size:12px";
+ const links=result.sources.slice(1,4).map((item,i)=>{const a=document.createElement("a");a.href=item.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=(i?" · ":"")+"Проверка: "+item.domain;a.style.color="#9bc5ff";refs.append(a);return a});
+ if(links.length)message.append(refs);
+ const disclaimer=document.createElement("p");disclaimer.textContent="Важно: это автоматический выбор по теме, содержанию и совпадениям текста, а не полноценное понимание фактов. Если источники противоречат друг другу или данных мало, ответ может быть неточным.";disclaimer.style.cssText="margin:10px 0 0;color:#9eacc3;font-size:11px";message.append(disclaimer);
+ box.append(message);box.scrollTop=box.scrollHeight;savedChat.push({text:"Итог поиска: "+query,kind:"bot"});
 }
 async function answerWithSearch(query){
- const status=document.querySelector(".chat-status");const previous=status?status.innerHTML:"";if(status)status.innerHTML='<span class="chat-status-dot"></span>Ищу в интернете…';try{const results=await searchWebAnswer(query);if(results&&results.length){addSearchResults(results,query);return true}return false}finally{if(status)status.innerHTML=previous||'<span class="chat-status-dot"></span>Готов к работе'}
+ const status=document.querySelector(".chat-status");const previous=status?status.innerHTML:"";if(status)status.innerHTML='<span class="chat-status-dot"></span>Сравниваю источники и выбираю лучший…';try{const result=await searchWebAnswer(query);if(result&&result.winner){addSearchResults(result,query);return true}return false}finally{if(status)status.innerHTML=previous||'<span class="chat-status-dot"></span>Готов к работе'}
 }
 async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.12");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.12");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая"); }catch(e){knowledge=FALLBACK_KNOWLEDGE;console.warn("Используется встроенная резервная база",e)}}
 function smallTalkReply(message){
