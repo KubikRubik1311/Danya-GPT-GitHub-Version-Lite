@@ -6,6 +6,7 @@ from pathlib import Path
 import torch
 
 from danya_core import DanyaGPT, GPTConfig, tokenizer_from_dict
+from train_core import encode_dialogue_corpus
 
 
 def load_checkpoint(path, device):
@@ -17,27 +18,32 @@ def load_checkpoint(path, device):
 
 @torch.no_grad()
 def evaluate_text(model, tokenizer, text, device):
-    token_ids = tokenizer.encode(text)
+    token_ids, loss_mask = encode_dialogue_corpus(text, tokenizer)
     block_size = model.config.block_size
-    if len(token_ids) < 2:
-        raise ValueError("В проверочном файле слишком мало текста.")
+    if len(token_ids) < 2 or not bool(loss_mask[1:].any()):
+        raise ValueError("В проверочном файле слишком мало токенов ответов.")
     total_loss = 0.0
     predicted_tokens = 0
     model.eval()
     for start in range(0, len(token_ids) - 1, block_size):
-        window = token_ids[start:start + block_size + 1]
-        if len(window) < 2:
+        end = min(start + block_size + 1, len(token_ids))
+        if end - start < 2:
             continue
-        x = torch.tensor([window[:-1]], dtype=torch.long, device=device)
-        y = torch.tensor([window[1:]], dtype=torch.long, device=device)
+        x = token_ids[start:end - 1].unsqueeze(0).to(device)
+        y = token_ids[start + 1:end].unsqueeze(0).to(device)
+        mask = loss_mask[start + 1:end].to(device)
+        if not bool(mask.any()):
+            continue
         logits, _ = model(x)
-        loss_sum = torch.nn.functional.cross_entropy(
+        token_losses = torch.nn.functional.cross_entropy(
             logits.reshape(-1, logits.size(-1)),
             y.reshape(-1),
-            reduction="sum",
+            reduction="none",
         )
-        total_loss += float(loss_sum.item())
-        predicted_tokens += y.numel()
+        total_loss += float((token_losses * mask).sum().item())
+        predicted_tokens += int(mask.sum().item())
+    if predicted_tokens == 0:
+        raise ValueError("В проверочном файле нет целевых токенов ответов.")
     average_loss = total_loss / predicted_tokens
     perplexity = math.exp(min(average_loss, 80.0))
     return {
@@ -46,7 +52,6 @@ def evaluate_text(model, tokenizer, text, device):
         "loss": average_loss,
         "perplexity": perplexity,
     }
-
 
 def main():
     parser = argparse.ArgumentParser(description="Оценка Danya GPT на отдельном наборе")
