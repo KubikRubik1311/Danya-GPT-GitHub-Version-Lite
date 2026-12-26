@@ -88,7 +88,7 @@ class PrepareCorpusTests(unittest.TestCase):
         paragraphs, _ = prepare_paragraphs(corpus.read_text(encoding="utf-8"))
         answers = []
         for paragraph in paragraphs:
-            match = re.search(r"(?im)^Danya GPT:\\s*(.+)$", paragraph)
+            match = re.search(r"Danya GPT:\\s*(.+)", paragraph, re.S)
             self.assertIsNotNone(match, f"Нет ответа в примере: {paragraph[:80]}")
             answers.append(match.group(1).strip())
         self.assertEqual(len(paragraphs), 103)
