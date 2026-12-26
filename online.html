@@ -485,17 +485,17 @@ documentInput.addEventListener("change",async()=>{
  documentInput.value="";
 });
 function answerFromDocument(question){
- const parts=documentContext.split(/\\n+|(?<=[.!?])\\s+/).map(x=>x.trim()).filter(x=>x.length>25);
+ const parts=documentContext.split(/\n+|(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>25);
  const ignored=new Set(["что","это","как","почему","расскажи","объясни","документ","файл","текст","найди"]);
  const terms=(question.toLowerCase().replace(/ё/g,"е").match(/[a-zа-я0-9]+/g)||[]).filter(x=>!ignored.has(x));
  const ranked=parts.map(part=>({part,score:terms.filter(term=>part.toLowerCase().includes(term)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4);
  if(!ranked.length)return "Я не нашёл подходящий фрагмент в прикреплённом документе. Укажи точный термин или переформулируй вопрос.";
- return "Подходящие фрагменты из документа (это поиск по тексту, а не полноценное понимание документа):\\n\\n"+ranked.map(x=>x.part).join("\\n\\n");
+ return "Подходящие фрагменты из документа (это поиск по тексту, а не полноценное понимание документа):\n\n"+ranked.map(x=>x.part).join("\n\n");
 }
 let schoolModulePending=false,schoolTutor=null,schoolPendingTask="";
 document.getElementById("form").addEventListener("submit",async e=>{e.preventDefault();if(isSending)return;const input=document.getElementById("question"),sendButton=document.getElementById("send"),q=input.value.trim();if(!q)return;isSending=true;sendButton.disabled=true;sendButton.textContent="Отвечаю…";try{addMessage(q,"user");input.value="";
 if(["забудь документ","закрой документ","убери файл"].includes(q.toLowerCase().replace(/ё/g,"е").trim())){documentContext="";addMessage("Текст документа удалён из контекста.","bot");return}
-if(documentContext&&q.split(/\\s+/).length>1&&!/^(запомни|сохрани|поиск)[: ]/i.test(q)){addMessage(answerFromDocument(q),"bot");return}
+if(documentContext&&q.split(/\s+/).length>1&&!/^(запомни|сохрани|поиск)[: ]/i.test(q)){addMessage(answerFromDocument(q),"bot");return}
 if(schoolModulePending){
  const low=q.toLowerCase().replace(/ё/g,"е").trim();
  if(["да","ага","конечно","запускай","включай","давай"].includes(low)){
