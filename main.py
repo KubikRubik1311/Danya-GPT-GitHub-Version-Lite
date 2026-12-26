@@ -5,6 +5,7 @@ from datetime import datetime
 from urllib.parse import quote_plus
 import re
 import webbrowser
+import threading
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
 
@@ -23,7 +24,6 @@ class DanyaGPT:
         self.root.geometry("820x620")
         self.root.minsize(620, 460)
         self.knowledge = {}
-        self.status = tk.StringVar(value="Загружаю базу знаний…")
         self._build_ui()
         self._load_startup()
 
@@ -59,7 +59,6 @@ class DanyaGPT:
         ttk.Button(controls, text="Обновить базу знаний", command=self.refresh).pack(side="left")
         ttk.Button(controls, text="Поиск в интернете", command=self.search_web).pack(side="left", padx=8)
         ttk.Button(controls, text="Мои заметки", command=self.show_notes).pack(side="left")
-        ttk.Label(self.root, textvariable=self.status, foreground="#9aa9c2", padding=(14, 5)).pack(anchor="w")
         self._say("Привет! Я Danya GPT Lite.\nЯ умею искать понятия в общей базе знаний и хранить твои локальные заметки.\nНапиши «помощь», чтобы увидеть команды.", "bot")
 
     def _append(self, text, tag):
@@ -72,23 +71,33 @@ class DanyaGPT:
         self._append(text, tag)
 
     def _load_startup(self):
+        threading.Thread(target=self._load_knowledge_background, daemon=True).start()
+
+    def _load_knowledge_background(self):
         try:
-            self.knowledge = load_knowledge()
-            self.status.set(f"База знаний: {len(self.knowledge)} понятий")
-        except Exception as exc:
-            self.status.set("Не удалось загрузить базу; попробуй обновить её позже.")
-            self._say("Пока не получилось загрузить общую базу знаний. Проверь интернет и нажми «Обновить базу знаний».\nПодробность: " + str(exc), "bot")
+            knowledge = load_knowledge()
+            self.root.after(0, lambda: self._apply_loaded_knowledge(knowledge))
+        except Exception:
+            self.root.after(0, lambda: self._say(
+                "Не удалось получить общую базу знаний. Проверь подключение к интернету и попробуй позже.",
+                "bot"
+            ))
+
+    def _apply_loaded_knowledge(self, knowledge):
+        self.knowledge = knowledge
 
     def refresh(self):
-        self.status.set("Обновляю базу знаний…")
-        self.root.update_idletasks()
+        threading.Thread(target=self._refresh_knowledge_background, daemon=True).start()
+
+    def _refresh_knowledge_background(self):
         try:
-            self.knowledge = update_knowledge()
-            self.status.set(f"База обновлена: {len(self.knowledge)} понятий")
-            self._say(f"Готово! Сейчас в моей базе {len(self.knowledge)} понятий.", "bot")
-        except Exception as exc:
-            self.status.set("Ошибка обновления базы знаний")
-            self._say("Не получилось обновить базу. Проверь подключение к интернету.\n" + str(exc), "bot")
+            knowledge = update_knowledge()
+            self.root.after(0, lambda: self._apply_loaded_knowledge(knowledge))
+        except Exception:
+            self.root.after(0, lambda: self._say(
+                "Не получилось обновить базу. Проверь подключение к интернету.",
+                "bot"
+            ))
 
     def _memory(self):
         if not MEMORY_FILE.exists():
