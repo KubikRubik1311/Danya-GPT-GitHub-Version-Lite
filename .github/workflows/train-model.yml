@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: "Количество дополнительных шагов обучения"
+        description: "Количество шагов обучения"
         required: true
-        default: "2000"
+        default: "3000"
         type: choice
         options:
           - "500"
@@ -48,26 +48,29 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 
+      - name: Build dialogue examples from the shared concept dictionary
+        run: python build_knowledge_corpus.py --input-dir knowledge --out data/knowledge_dialogues.txt
+
       - name: Prepare training corpus
         run: |
-          python prepare_corpus.py --input data/train.txt data/instruction_train.txt data/expanded_dialogues_2000.txt data/diverse_dialogues_103.txt --output-dir data/prepared --max-variants-per-answer 3
+          python prepare_corpus.py --input data/knowledge_dialogues.txt data/train.txt data/instruction_train.txt data/expanded_dialogues_2000.txt data/diverse_dialogues_103.txt --output-dir data/prepared --max-variants-per-answer 3
 
       - name: Download previous checkpoint when resuming
-        if: ${{ inputs.resume_run_id != '' || github.event_name == 'push' }}
+        if: ${{ inputs.resume_run_id != '' }}
         uses: actions/download-artifact@v4
         with:
           name: danya-gpt-checkpoint
           path: resume
-          run-id: ${{ inputs.resume_run_id || '51961278871' }}
+          run-id: ${{ inputs.resume_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Train from scratch
-        if: ${{ inputs.resume_run_id == '' && github.event_name != 'push' }}
+        if: ${{ inputs.resume_run_id == '' }}
         run: |
           python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps || '2000' }} --block-size 128 --batch-size 2 --width 64 --heads 4 --layers 3 --vocab-size 768 --eval-every 100 --checkpoint-every 100 --device cpu
 
       - name: Continue training from checkpoint
-        if: ${{ inputs.resume_run_id != '' || github.event_name == 'push' }}
+        if: ${{ inputs.resume_run_id != '' }}
         run: |
           python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --resume resume/danya_gpt_core.pt --steps ${{ inputs.steps || '1000' }} --batch-size 2 --eval-every 100 --checkpoint-every 100 --device cpu
 
