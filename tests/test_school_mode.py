@@ -33,6 +33,15 @@ class SchoolTutorTests(unittest.TestCase):
         self.assertIn("выключен", tutor.handle("Выключи школьный режим"))
 
 
+    def test_can_exit_during_arithmetic_step(self):
+        tutor = SchoolTutor()
+        tutor.active = True
+        tutor.handle("Реши 24 + 18")
+        reply = tutor.handle("Выключи школьный режим")
+        self.assertIn("выключен", reply)
+        self.assertFalse(tutor.active)
+        self.assertIsNone(tutor.arithmetic)
+
     def test_guides_addition_without_revealing_result_first(self):
         tutor = SchoolTutor()
         tutor.active = True
