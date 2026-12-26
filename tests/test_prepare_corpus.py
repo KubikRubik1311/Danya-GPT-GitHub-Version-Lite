@@ -24,6 +24,28 @@ class PrepareCorpusTests(unittest.TestCase):
         self.assertFalse(sets[1] & sets[2])
         self.assertEqual(sum(map(len, sets)), len(paragraphs))
 
+    def test_question_variants_with_same_answer_stay_in_one_split(self):
+        paragraphs = [
+            "Пользователь: Объясни коротко: Что такое токен?\nDanya GPT: Токен — единица текста.",
+            "Пользователь: Расскажи подробнее: Что такое токен?\nDanya GPT: Токен — единица текста.",
+            "Пользователь: Что такое эпоха?\nDanya GPT: Эпоха — полный проход по обучающим данным.",
+            "Пользователь: Что такое датасет?\nDanya GPT: Датасет — набор данных.",
+            "Пользователь: Что такое внимание?\nDanya GPT: Внимание оценивает важность предыдущих токенов.",
+            "Пользователь: Что такое функция потерь?\nDanya GPT: Функция потерь измеряет ошибку предсказаний.",
+            "Пользователь: Что такое контекст?\nDanya GPT: Контекст — доступная модели последовательность текста.",
+            "Пользователь: Что такое обучение?\nDanya GPT: Обучение меняет параметры модели по примерам.",
+            "Пользователь: Что такое генерация?\nDanya GPT: Генерация создаёт текст по предыдущему контексту.",
+            "Пользователь: Что такое переобучение?\nDanya GPT: Переобучение ухудшает работу на новых данных.",
+        ]
+        splits = split_paragraphs(paragraphs, validation_ratio=0.2, test_ratio=0.2, seed=3)
+        owners = {}
+        for split_name, items in splits.items():
+            for item in items:
+                answer = item.split("Danya GPT:", 1)[1].strip()
+                owners.setdefault(answer, set()).add(split_name)
+        self.assertTrue(all(len(names) == 1 for names in owners.values()))
+        self.assertEqual(sum(map(len, splits.values())), len(paragraphs))
+
     def test_reads_and_combines_multiple_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             first = Path(directory) / "first.txt"
