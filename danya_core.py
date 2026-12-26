@@ -31,6 +31,8 @@ class BPETokenizer:
     def train(cls, text, vocab_size=512, min_frequency=2):
         if not 256 <= vocab_size <= 4096:
             raise ValueError("vocab_size должен быть от 256 до 4096")
+        if min_frequency < 1:
+            raise ValueError("min_frequency должен быть не меньше 1")
         sequence = list(text.encode("utf-8"))
         merges = []
         while 256 + len(merges) < vocab_size and len(sequence) > 1:
