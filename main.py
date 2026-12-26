@@ -8,6 +8,7 @@ import webbrowser
 import threading
 from knowledge_loader import load_knowledge, update_knowledge
 from brain import find_best_concept
+from school_mode import SchoolTutor
 
 APP_VERSION = "0.6.0"
 MEMORY_FILE = Path(__file__).with_name("personal_memory.txt")
@@ -24,6 +25,7 @@ class DanyaGPT:
         self.root.geometry("820x620")
         self.root.minsize(620, 460)
         self.knowledge = {}
+        self.school_tutor = SchoolTutor()
         self._build_ui()
         self._load_startup()
 
@@ -129,6 +131,9 @@ class DanyaGPT:
     def answer(self, message):
         text = message.strip()
         low = text.lower()
+        school_reply = self.school_tutor.handle(text)
+        if school_reply is not None:
+            return school_reply
         if not text:
             return
         if low in {"привет", "здравствуй", "здравствуйте", "хай", "ку"}:
