@@ -177,8 +177,9 @@ const remembered=bestMemoryMatch(q);if(remembered){addMessage("В моей ли�
 }catch(error){console.error("Ошибка обработки сообщения:",error);addMessage("Не удалось обработать сообщение. Попробуй ещё раз — попробуй ещё раз.","bot")}finally{isSending=false;const sendButton=document.getElementById("send");sendButton.disabled=false;sendButton.textContent="Отправить"}
 });
 
-try{localStorage.removeItem(CHAT_KEY);localStorage.removeItem(CONTEXT_KEY)}catch(_){}
+try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&/^danya_lite_chat(?:_|$)/i.test(key))localStorage.removeItem(key)}localStorage.removeItem(CONTEXT_KEY)}catch(_){}
 savedChat=[];
+const chatBox=document.getElementById("messages");if(chatBox){chatBox.replaceChildren();const welcome=document.createElement("div");welcome.className="msg bot";welcome.textContent="Привет! Я Danya GPT Lite. Задай вопрос — я попробую найти информацию и объяснить её.";chatBox.append(welcome)}
 restoreContext();
 loadKnowledge();
 if("serviceWorker" in navigator){
