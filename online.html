@@ -79,6 +79,46 @@ function multiMatch(question){
  for(const part of parts){const m=bestMatch(part);if(m&&!found.some(x=>x.term===m.term))found.push(m)}
  return found.length>=2?found.slice(0,4):null;
 }
+// Экспериментальная цепь Маркова второго порядка. Обучается только на общей базе знаний.
+let markovModel=null;
+function trainMarkov(){
+ const transitions=new Map(),starts=[];
+ for(const [term,definition] of Object.entries(knowledge)){
+  const words=(term+" . "+definition).toLowerCase().replace(/ё/g,"е").match(/[a-zа-я0-9]+|[.!?]/g)||[];
+  for(let i=0;i<words.length-2;i++){
+   const a=words[i],b=words[i+1],next=words[i+2];
+   if(/[.!?]/.test(a)||/[.!?]/.test(b))continue;
+   const key=a+" "+b;
+   if(!transitions.has(key))transitions.set(key,[]);
+   transitions.get(key).push(next);
+   if(i===0||/[.!?]/.test(words[i-1]))starts.push(key);
+  }
+ }
+ markovModel={transitions,starts};
+}
+function generateMarkov(seed){
+ if(!markovModel)trainMarkov();
+ const model=markovModel;if(!model||!model.starts.length)return "Пока недостаточно текста для генерации.";
+ const seedWords=(String(seed||"").toLowerCase().replace(/ё/g,"е").match(/[a-zа-я0-9]+/g)||[]).filter(w=>w.length>2&&!STOP.has(w));
+ let key=null;
+ if(seedWords.length){
+  const wanted=seedWords[seedWords.length-1];
+  const candidates=[];
+  for(const [pair,next] of model.transitions){const parts=pair.split(" ");if(parts[0]===wanted||parts[1]===wanted)candidates.push(pair)}
+  if(candidates.length)key=candidates[Math.floor(Math.random()*candidates.length)];
+ }
+ if(!key)key=model.starts[Math.floor(Math.random()*model.starts.length)];
+ const output=key.split(" ");let previousEnd=false;
+ for(let i=0;i<38;i++){
+  const choices=model.transitions.get(key);if(!choices||!choices.length)break;
+  const next=choices[Math.floor(Math.random()*choices.length)];
+  if(/[.!?]/.test(next)){if(output.length>9)break;key=model.starts[Math.floor(Math.random()*model.starts.length)];output.push(next);continue}
+  output.push(next);key=key.split(" ")[1]+" "+next;
+ }
+ let result=output.join(" ").replace(/\s+([.!?])/g,"$1").replace(/^./,x=>x.toUpperCase());
+ if(!/[.!?]$/.test(result))result+=".";
+ return result;
+}
 function addMessage(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;const box=document.getElementById("messages");box.append(el);box.scrollTop=box.scrollHeight;savedChat.push({text:String(text),kind});savedChat=savedChat.slice(-MAX_CHAT_MESSAGES);persistChat()}
 async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.8");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.8");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая");document.getElementById("status").textContent="База загружена: "+Object.keys(knowledge).length+" понятий."; }catch(e){knowledge=FALLBACK_KNOWLEDGE;document.getElementById("status").textContent="Ошибка загрузки базы: "+(e&&e.message?e.message:String(e))+". Используется резервная база: "+Object.keys(knowledge).length+" понятий.";console.warn("Используется встроенная резервная база",e)}}
 function smallTalkReply(message){
@@ -97,7 +137,7 @@ function smallTalkReply(message){
  return null;
 }
 document.getElementById("form").addEventListener("submit",e=>{e.preventDefault();const input=document.getElementById("question"),q=input.value.trim();if(!q)return;addMessage(q,"user");input.value="";const low=q.toLowerCase().replace(/ё/g,"е").trim();let reply=null;
-if(/^(запомни|сохрани)[: ]/i.test(q)){reply=rememberNote(q.replace(/^(запомни|сохрани)[: ]*/i,""))}
+if(/^(сгенерируй|марков)[: ]/i.test(q)){const seed=q.replace(/^(сгенерируй|марков)[: ]*/i,"");reply="Экспериментальная генерация цепью Маркова (текст может быть бессвязным и не является проверенным фактом):\\n\\n"+generateMarkov(seed)}\nelse if(/^(запомни|сохрани)[: ]/i.test(q)){reply=rememberNote(q.replace(/^(запомни|сохрани)[: ]*/i,""))}
 else if(/^(что ты помнишь|покажи память|мои заметки|моя память)$/i.test(low)){reply=memoryReply()}
 else if(/^(забудь|удали из памяти)[: ]/i.test(q)){reply=forgetNote(q.replace(/^(забудь|удали из памяти)[: ]*/i,""))}
 else if(/^(очисти память|удали всю память)$/i.test(low)){personalMemory=[];persistMemory();reply="Личная память очищена на этом устройстве."}
