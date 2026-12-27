@@ -6,7 +6,7 @@ on:
       steps:
         description: "Количество шагов обучения"
         required: true
-        default: "5000"
+        default: "10000"
         type: choice
         options:
           - "500"
@@ -15,6 +15,7 @@ on:
           - "2000"
           - "3000"
           - "5000"
+          - "10000"
       resume_run_id:
         description: "Необязательно: ID предыдущего успешного запуска для продолжения обучения"
         required: false
@@ -42,7 +43,7 @@ concurrency:
 jobs:
   train:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -76,7 +77,7 @@ jobs:
       - name: Train from scratch
         if: ${{ inputs.resume_run_id == '' }}
         run: |
-          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps || '5000' }} --block-size 128 --batch-size 2 --width 96 --heads 4 --layers 4 --vocab-size 1024 --eval-every 100 --checkpoint-every 100 --device cpu
+          python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps || '10000' }} --block-size 128 --batch-size 2 --width 96 --heads 4 --layers 4 --vocab-size 1024 --eval-every 100 --checkpoint-every 100 --device cpu
 
       - name: Continue training from checkpoint
         if: ${{ inputs.resume_run_id != '' }}
