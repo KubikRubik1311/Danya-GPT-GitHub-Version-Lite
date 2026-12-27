@@ -9,7 +9,7 @@ class CharacterTokenizer:
 
 
 class TrainingMaskTests(unittest.TestCase):
-    def test_only_assistant_answers_receive_loss(self):
+    def test_assistant_answers_and_end_markers_receive_loss(self):
         raw = (
             "Пользователь: Вопрос один?\nDanya GPT: Ответ один.\n\n"
             "Пользователь: Вопрос два?\nDanya GPT: Ответ два."
@@ -22,7 +22,7 @@ class TrainingMaskTests(unittest.TestCase):
         marked = "".join(
             chr(value) for value, active in zip(ids.tolist(), mask.tolist()) if active
         )
-        self.assertEqual(marked, "Ответ один.Ответ два.")
+        self.assertEqual(marked, "Ответ один.\n\nОтвет два.\n\n")
         self.assertEqual(float(mask.sum()), len(marked))
 
     def test_answer_spans_are_detected_separately(self):

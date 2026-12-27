@@ -38,7 +38,7 @@ def encode_dialogue_corpus(raw, tokenizer):
         token_ids.extend(answer_ids)
         loss_mask.extend([1.0] * len(answer_ids))
         token_ids.extend(separator_ids)
-        loss_mask.extend([0.0] * len(separator_ids))
+        loss_mask.extend([1.0] * len(separator_ids))
 
     if not token_ids:
         raise ValueError("В корпусе не найдено диалогов с непустыми строками Danya GPT:")
