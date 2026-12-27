@@ -51,13 +51,23 @@ def batch(data, loss_mask, batch_size, block_size, device):
     if len(data) <= block_size + 1:
         raise ValueError("Слишком мало текста для выбранного block_size")
     rows_x, rows_y, rows_mask = [], [], []
+    # A window with just one answer token gives a very noisy training signal.
+    # Prefer windows with at least 8 answer targets when the corpus permits it.
+    available_targets = int(loss_mask.sum().item())
+    min_targets = min(8, available_targets, block_size)
     for _ in range(batch_size):
-        # Avoid windows containing no assistant targets.
-        for _attempt in range(32):
+        best = None
+        best_count = -1
+        for _attempt in range(64):
             start = random.randrange(0, len(data) - block_size - 1)
             target_mask = loss_mask[start + 1:start + block_size + 1]
-            if bool(target_mask.any()):
+            target_count = int(target_mask.sum().item())
+            if target_count > best_count:
+                best = (start, target_mask)
+                best_count = target_count
+            if target_count >= min_targets:
                 break
+        start, target_mask = best
         rows_x.append(data[start:start + block_size])
         rows_y.append(data[start + 1:start + block_size + 1])
         rows_mask.append(target_mask)
