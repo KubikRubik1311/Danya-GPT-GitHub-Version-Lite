@@ -36,6 +36,7 @@ class TrainingMaskTests(unittest.TestCase):
         self.assertEqual(tuple(y.shape), (4, 16))
         self.assertEqual(tuple(target_mask.shape), (4, 16))
         self.assertTrue(bool(target_mask.any()))
+        self.assertTrue(bool((target_mask.sum(dim=1) >= 8).all()))
 
 
 if __name__ == "__main__":
