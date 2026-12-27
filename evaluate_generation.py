@@ -74,7 +74,7 @@ def main():
         "Важно: это примеры генерации, а не автоматическая оценка фактической точности.",
     ]
     for prompt in PROMPTS:
-        prefix = f"Пользователь: {prompt}\nDanya GPT:"
+        prefix = f"Пользователь: {prompt}\nDanya GPT: "
         input_ids = torch.tensor([tokenizer.encode(prefix)], dtype=torch.long)
         output = model.generate(
             input_ids,
