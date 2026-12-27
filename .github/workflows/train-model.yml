@@ -22,6 +22,14 @@ on:
   push:
     paths:
       - ".github/run-training-now"
+      - "data/train.txt"
+      - "data/instruction_train.txt"
+      - "data/expanded_dialogues_2000.txt"
+      - "data/diverse_dialogues_103.txt"
+      - "knowledge/**"
+      - "prepare_corpus.py"
+      - "build_knowledge_corpus.py"
+      - "train_core.py"
 
 permissions:
   contents: write
@@ -57,21 +65,21 @@ jobs:
           python prepare_corpus.py --input data/knowledge_dialogues.txt data/train.txt data/instruction_train.txt data/expanded_dialogues_2000.txt data/diverse_dialogues_103.txt --output-dir data/prepared --max-variants-per-answer 3
 
       - name: Download previous checkpoint when resuming
-        if: ${{ inputs.resume_run_id != '' || github.event_name == 'push' }}
+        if: ${{ inputs.resume_run_id != '' }}
         uses: actions/download-artifact@v4
         with:
           name: danya-gpt-checkpoint
           path: resume
-          run-id: ${{ inputs.resume_run_id || '51963510972' }}
+          run-id: ${{ inputs.resume_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Train from scratch
-        if: ${{ inputs.resume_run_id == '' && github.event_name != 'push' }}
+        if: ${{ inputs.resume_run_id == '' }}
         run: |
           python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --tokenizer-out data/tokenizer.json --steps ${{ inputs.steps || '5000' }} --block-size 128 --batch-size 2 --width 96 --heads 4 --layers 4 --vocab-size 1024 --eval-every 100 --checkpoint-every 100 --device cpu
 
       - name: Continue training from checkpoint
-        if: ${{ inputs.resume_run_id != '' || github.event_name == 'push' }}
+        if: ${{ inputs.resume_run_id != '' }}
         run: |
           python train_core.py --data data/prepared/train.txt --out danya_gpt_core.pt --resume resume/danya_gpt_core.pt --steps ${{ inputs.steps || '5000' }} --batch-size 2 --eval-every 100 --checkpoint-every 100 --device cpu
 
