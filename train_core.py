@@ -97,13 +97,19 @@ def batch(data, loss_mask, batch_size, block_size, device, spans=None):
     )
 
 @torch.no_grad()
-def evaluate(model, train, train_mask, val, val_mask, batch_size, block_size, device):
+def evaluate(model, train, train_mask, val, val_mask, batch_size, block_size, device,
+             train_spans=None, val_spans=None):
     model.eval()
     result = {}
-    for name, data, mask in (("train", train, train_mask), ("val", val, val_mask)):
+    for name, data, mask, spans in (
+        ("train", train, train_mask, train_spans),
+        ("val", val, val_mask, val_spans),
+    ):
         losses = []
         for _ in range(8):
-            x, y, target_mask = batch(data, mask, batch_size, block_size, device)
+            x, y, target_mask = batch(
+                data, mask, batch_size, block_size, device, spans=spans
+            )
             _, loss = model(x, y, loss_mask=target_mask)
             losses.append(loss.item())
         result[name] = sum(losses) / len(losses)
@@ -294,6 +300,10 @@ def main():
     train_mask, val_mask = token_loss_mask[:split], token_loss_mask[split:]
     if len(val) <= cfg.block_size + 1 or not bool(val_mask.any()):
         p.error("В проверочной части недостаточно токенов ответов; увеличь корпус или измени split.")
+    train_spans = find_answer_spans(train_mask)
+    val_spans = find_answer_spans(val_mask)
+    if not train_spans or not val_spans:
+        p.error("Не удалось найти границы ответов в train или validation.")
 
     count = sum(param.numel() for param in model.parameters())
     target = Path(args.out)
@@ -322,7 +332,10 @@ def main():
         optimizer.zero_grad(set_to_none=True)
         accumulated_loss = 0.0
         for _ in range(args.gradient_accumulation):
-            x, y, target_mask = batch(train, train_mask, args.batch_size, cfg.block_size, device)
+            x, y, target_mask = batch(
+                train, train_mask, args.batch_size, cfg.block_size, device,
+                spans=train_spans
+            )
             _, loss = model(x, y, loss_mask=target_mask)
             (loss / args.gradient_accumulation).backward()
             accumulated_loss += loss.item()
@@ -332,7 +345,10 @@ def main():
         should_eval = step == start_step + 1 or step % args.eval_every == 0 or step == total_step
         should_save = step % args.checkpoint_every == 0 or step == total_step
         if should_eval:
-            metrics = evaluate(model, train, train_mask, val, val_mask, args.batch_size, cfg.block_size, device)
+            metrics = evaluate(
+                model, train, train_mask, val, val_mask, args.batch_size,
+                cfg.block_size, device, train_spans=train_spans, val_spans=val_spans
+            )
             mean_loss = accumulated_loss / args.gradient_accumulation
             print(f"Шаг {step}/{total_step} | batch loss {mean_loss:.3f} | "
                   f"train {metrics['train']:.3f} | val {metrics['val']:.3f} | LR {current_lr:.2e}")
