@@ -47,36 +47,54 @@ def encode_dialogue_corpus(raw, tokenizer):
     return torch.tensor(token_ids, dtype=torch.long), torch.tensor(loss_mask, dtype=torch.float32)
 
 
-def batch(data, loss_mask, batch_size, block_size, device):
+def find_answer_spans(loss_mask):
+    """Return half-open ranges for each assistant answer in the flattened corpus."""
+    active = loss_mask.to(dtype=torch.bool).tolist()
+    spans = []
+    start = None
+    for index, is_answer in enumerate(active + [False]):
+        if is_answer and start is None:
+            start = index
+        elif not is_answer and start is not None:
+            spans.append((start, index))
+            start = None
+    return spans
+
+
+def batch(data, loss_mask, batch_size, block_size, device, spans=None):
     if len(data) <= block_size + 1:
         raise ValueError("Слишком мало текста для выбранного block_size")
+    if spans is None:
+        spans = find_answer_spans(loss_mask)
+    if not spans:
+        raise ValueError("В корпусе нет фрагментов ответов для обучения")
+
     rows_x, rows_y, rows_mask = [], [], []
-    # A window with just one answer token gives a very noisy training signal.
-    # Prefer windows with at least 8 answer targets when the corpus permits it.
-    available_targets = int(loss_mask.sum().item())
-    min_targets = min(8, available_targets, block_size)
+    max_start = len(data) - block_size - 1
     for _ in range(batch_size):
-        best = None
-        best_count = -1
-        for _attempt in range(64):
-            start = random.randrange(0, len(data) - block_size - 1)
-            target_mask = loss_mask[start + 1:start + block_size + 1]
-            target_count = int(target_mask.sum().item())
-            if target_count > best_count:
-                best = (start, target_mask)
-                best_count = target_count
-            if target_count >= min_targets:
-                break
-        start, target_mask = best
+        answer_start, answer_end = random.choice(spans)
+        answer_length = answer_end - answer_start
+        min_targets = min(8, answer_length, block_size)
+
+        # Anchor the window to the beginning of an answer. This keeps as much
+        # of its actual user prompt as possible while ensuring answer tokens
+        # (not just arbitrary mid-answer fragments) receive a learning signal.
+        earliest = max(0, answer_start + min_targets - block_size - 1)
+        latest = min(answer_start - 1, max_start)
+        if latest < earliest:
+            start = random.randrange(0, max_start + 1)
+        else:
+            start = random.randint(earliest, latest)
+
         rows_x.append(data[start:start + block_size])
         rows_y.append(data[start + 1:start + block_size + 1])
-        rows_mask.append(target_mask)
+        rows_mask.append(loss_mask[start + 1:start + block_size + 1])
+
     return (
         torch.stack(rows_x).to(device),
         torch.stack(rows_y).to(device),
         torch.stack(rows_mask).to(device),
     )
-
 
 @torch.no_grad()
 def evaluate(model, train, train_mask, val, val_mask, batch_size, block_size, device):
