@@ -74,19 +74,24 @@ def batch(data, loss_mask, batch_size, block_size, device, spans=None):
     for _ in range(batch_size):
         answer_start, answer_end = random.choice(spans)
         answer_length = answer_end - answer_start
-        min_targets = min(8, answer_length, block_size)
+        # Train on a substantial part of each answer, not merely its first
+        # eight tokens. For short answers this covers the whole answer.
+        min_targets = min(max(24, block_size // 2), answer_length, block_size)
 
-        # Anchor the window to the beginning of an answer. This keeps as much
-        # of its actual user prompt as possible while ensuring answer tokens
-        # (not just arbitrary mid-answer fragments) receive a learning signal.
-        earliest = max(0, answer_start + min_targets - block_size - 1)
-        latest = min(answer_start - 1, max_start)
+        # Half the windows begin at the answer so the model learns to respond
+        # directly to the user prompt. The other half sample a later answer
+        # segment, teaching it to continue complete responses as well.
+        latest_target_start = max(answer_start, answer_end - min_targets)
+        if latest_target_start > answer_start and random.random() >= 0.5:
+            target_start = random.randint(answer_start, latest_target_start)
+        else:
+            target_start = answer_start
+
+        earliest = max(0, target_start + min_targets - block_size - 1)
+        latest = min(target_start - 1, max_start)
         if latest < earliest:
             start = random.randrange(0, max_start + 1)
         else:
-            # Keep some variety, but bias starts toward the earliest valid
-            # position so the model sees the question and as much prompt
-            # context as possible instead of often starting beside the answer.
             context_jitter = max(1, block_size // 8)
             start = random.randint(earliest, min(latest, earliest + context_jitter))
 

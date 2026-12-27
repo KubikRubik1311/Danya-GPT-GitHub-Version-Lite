@@ -40,18 +40,19 @@ class TrainingMaskTests(unittest.TestCase):
         random.seed(0)
         ids = torch.arange(200, dtype=torch.long)
         mask = torch.zeros(200, dtype=torch.float32)
-        mask[40:80] = 1
-        x, y, target_mask = batch(ids, mask, 4, 16, "cpu")
-        self.assertEqual(tuple(x.shape), (4, 16))
+        mask[60:84] = 1
+        x, y, target_mask = batch(ids, mask, 4, 32, "cpu")
+        self.assertEqual(tuple(x.shape), (4, 32))
         self.assertEqual(tuple(y.shape), (4, 16))
         self.assertEqual(tuple(target_mask.shape), (4, 16))
         self.assertTrue(bool(target_mask.any()))
-        self.assertTrue(bool((target_mask.sum(dim=1) >= 8).all()))
-        # Sampling stays near the earliest valid start so most prompt context
-        # is retained instead of frequently cropping right up to the answer.
-        self.assertTrue(bool((x[:, 0] >= 31).all()))
-        self.assertTrue(bool((x[:, 0] <= 33).all()))
-        self.assertTrue(bool((y[:, -1] >= 47).all()))
+        self.assertTrue(bool((target_mask.sum(dim=1) >= 24).all()))
+        # The complete short answer is trained while preceding prompt
+        # context remains inside each sampled window.
+        self.assertTrue(bool((x[:, 0] < 60).all()))
+        self.assertTrue(bool((x[:, 0] >= 51).all()))
+        self.assertTrue(bool((x[:, 0] <= 55).all()))
+        self.assertTrue(bool((y[:, -1] >= 83).all()))
 
 
 if __name__ == "__main__":
