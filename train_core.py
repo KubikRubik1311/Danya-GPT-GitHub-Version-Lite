@@ -84,7 +84,11 @@ def batch(data, loss_mask, batch_size, block_size, device, spans=None):
         if latest < earliest:
             start = random.randrange(0, max_start + 1)
         else:
-            start = random.randint(earliest, latest)
+            # Keep some variety, but bias starts toward the earliest valid
+            # position so the model sees the question and as much prompt
+            # context as possible instead of often starting beside the answer.
+            context_jitter = max(1, block_size // 8)
+            start = random.randint(earliest, min(latest, earliest + context_jitter))
 
         rows_x.append(data[start:start + block_size])
         rows_y.append(data[start + 1:start + block_size + 1])
