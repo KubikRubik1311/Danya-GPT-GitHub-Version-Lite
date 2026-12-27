@@ -1,6 +1,6 @@
 import unittest
 
-from train_core import encode_dialogue_corpus, batch
+from train_core import encode_dialogue_corpus, batch, find_answer_spans
 
 
 class CharacterTokenizer:
@@ -25,7 +25,15 @@ class TrainingMaskTests(unittest.TestCase):
         self.assertEqual(marked, "Ответ один.Ответ два.")
         self.assertEqual(float(mask.sum()), len(marked))
 
-    def test_batch_contains_assistant_targets(self):
+    def test_answer_spans_are_detected_separately(self):
+        import torch
+
+        mask = torch.zeros(30, dtype=torch.float32)
+        mask[4:9] = 1
+        mask[15:24] = 1
+        self.assertEqual(find_answer_spans(mask), [(4, 9), (15, 24)])
+
+    def test_batch_contains_answer_targets_and_prompt_context(self):
         import torch
 
         ids = torch.arange(200, dtype=torch.long)
@@ -37,6 +45,10 @@ class TrainingMaskTests(unittest.TestCase):
         self.assertEqual(tuple(target_mask.shape), (4, 16))
         self.assertTrue(bool(target_mask.any()))
         self.assertTrue(bool((target_mask.sum(dim=1) >= 8).all()))
+        # Every sampled window starts before the answer and includes answer
+        # tokens among its prediction targets, preserving prompt context.
+        self.assertTrue(bool((x[:, 0] < 40).all()))
+        self.assertTrue(bool((y[:, -1] >= 47).all()))
 
 
 if __name__ == "__main__":
