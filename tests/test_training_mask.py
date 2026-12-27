@@ -34,8 +34,10 @@ class TrainingMaskTests(unittest.TestCase):
         self.assertEqual(find_answer_spans(mask), [(4, 9), (15, 24)])
 
     def test_batch_contains_answer_targets_and_prompt_context(self):
+        import random
         import torch
 
+        random.seed(0)
         ids = torch.arange(200, dtype=torch.long)
         mask = torch.zeros(200, dtype=torch.float32)
         mask[40:80] = 1
@@ -45,9 +47,10 @@ class TrainingMaskTests(unittest.TestCase):
         self.assertEqual(tuple(target_mask.shape), (4, 16))
         self.assertTrue(bool(target_mask.any()))
         self.assertTrue(bool((target_mask.sum(dim=1) >= 8).all()))
-        # Every sampled window starts before the answer and includes answer
-        # tokens among its prediction targets, preserving prompt context.
-        self.assertTrue(bool((x[:, 0] < 40).all()))
+        # Sampling stays near the earliest valid start so most prompt context
+        # is retained instead of frequently cropping right up to the answer.
+        self.assertTrue(bool((x[:, 0] >= 31).all()))
+        self.assertTrue(bool((x[:, 0] <= 33).all()))
         self.assertTrue(bool((y[:, -1] >= 47).all()))
 
 
