@@ -43,8 +43,8 @@ class TrainingMaskTests(unittest.TestCase):
         mask[60:84] = 1
         x, y, target_mask = batch(ids, mask, 4, 32, "cpu")
         self.assertEqual(tuple(x.shape), (4, 32))
-        self.assertEqual(tuple(y.shape), (4, 16))
-        self.assertEqual(tuple(target_mask.shape), (4, 16))
+        self.assertEqual(tuple(y.shape), (4, 32))
+        self.assertEqual(tuple(target_mask.shape), (4, 32))
         self.assertTrue(bool(target_mask.any()))
         self.assertTrue(bool((target_mask.sum(dim=1) >= 24).all()))
         # The complete short answer is trained while preceding prompt
