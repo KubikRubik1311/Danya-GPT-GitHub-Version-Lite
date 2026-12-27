@@ -87,7 +87,7 @@ def main():
         )
         sections.append("\n" + "=" * 60 + f"\nВОПРОС: {prompt}\nОТВЕТ:\n")
         generated = tokenizer.decode(output[0, input_ids.shape[1]:].tolist())
-        role_markers = ("\\nПользователь:", "\\nDanya GPT:")
+        role_markers = ("\nПользователь:", "\nDanya GPT:")
         stop_positions = [generated.find(marker) for marker in role_markers]
         stop_positions = [position for position in stop_positions if position >= 0]
         if stop_positions:
