@@ -376,6 +376,8 @@ async function answerWithSearch(query){
 async function loadKnowledge(){try{const response=await fetch(BASE+"manifest.json?v=0.1.12");if(!response.ok)throw Error("Не удалось получить манифест");const manifest=await response.json();if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error("В манифесте нет файлов");let loaded={};for(const file of manifest.files){if(!file.path.startsWith("knowledge/")||file.path.includes(".."))throw Error("Некорректный путь базы");const r=await fetch(BASE+file.path+"?v=0.1.12");if(!r.ok)throw Error("Не удалось загрузить "+file.path);const content=await r.text();let count=0;for(const line of content.split(/\r?\n/)){if(line.trim().startsWith("#"))continue;const cut=line.indexOf(" - ");if(cut<1)continue;const term=line.slice(0,cut).trim(),definition=line.slice(cut+3).trim();if(term&&definition){loaded[term]=definition;count++}}if(file.concepts!==undefined&&count!==file.concepts)throw Error("Не совпало число понятий в "+file.path)}knowledge=loaded;if(!Object.keys(knowledge).length)throw Error("База пустая"); }catch(e){knowledge=FALLBACK_KNOWLEDGE;console.warn("Используется встроенная резервная база",e)}}
 function smallTalkReply(message){
  const q=String(message).toLowerCase().replace(/ё/g,"е").replace(/[!?.,;:()]+/g," ").replace(/\s+/g," ").trim();
+ // Accept short forms of address after a greeting, but never swallow a real follow-up question.
+ const greetingQ=q.replace(/^(привет|приветик|здравствуй|здравствуйте|здорово|здарова|хай|хей|hello|hi|ку)\\s+(?:(?:мой|моя|дорогой|дорогая)\\s+)?(?:друг|дружище|брат|братишка|товарищ|дядь|эй|бот|даня|danya|даня гпт|danya gpt)(?:\\s+(?:мой|моя))?$/,"$1");
  const patterns=[
   [/^(привет|приветик|здравствуй|здравствуйте|здорово|здарова|хай|хей|hello|hi|ку)$/,["Привет! Рад тебя видеть. Что сегодня изучаем?","О, привет! Чем займёмся?","Привет-привет! Задавай вопрос — я готов искать ответы."]],
   [/^(доброе утро|с добрым утром)$/,["Доброе утро! Пусть день будет удачным. Что будем изучать?","И тебе доброе утро! Чем могу помочь?"]],
@@ -389,7 +391,7 @@ function smallTalkReply(message){
   [/^(интересно|круто|здорово|классно)$/,["Да! Можем копнуть глубже — задай тему, и начнём.","Здорово. Что хочешь исследовать?"]],
   [/^(ничего|ничего такого|да ничего|пока ничего|нечего)$/,["Хорошо! Если появится вопрос или идея — просто напиши.","Понял. Можем пока просто оставить чат открытым — я отвечу, когда понадобится.","Ладно! Может, позже найдём что-нибудь интересное для обсуждения."]]
  ];
- for(const [pattern,replies] of patterns)if(pattern.test(q))return replies[Math.floor(Math.random()*replies.length)];
+ for(const [pattern,replies] of patterns)if(pattern.test(q)||pattern.test(greetingQ))return replies[Math.floor(Math.random()*replies.length)];
  return null;
 }
 document.getElementById("clear-chat").addEventListener("click",()=>{const box=document.getElementById("messages");box.replaceChildren();savedChat=[];lastMatch=null;try{localStorage.removeItem(CONTEXT_KEY)}catch(_){}const welcome=document.createElement("div");welcome.className="msg bot";welcome.textContent="Чат очищен. Начнём заново — какой у тебя вопрос?";box.append(welcome);box.scrollTop=0;document.getElementById("question").focus()});
