@@ -15,3 +15,5 @@ Continue from 2000-step checkpoint; generate quality samples.
 concepts-750-20261226
 resume-3000-step-model-5000-more-steps
 run-10000-step-core-training-2026-12-27
+
+quality-dialogues-training-2026-12-30
