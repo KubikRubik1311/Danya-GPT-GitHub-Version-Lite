@@ -6,6 +6,7 @@ from urllib.parse import quote_plus
 import re
 import webbrowser
 import threading
+import time
 import sys
 import shutil
 import subprocess
@@ -105,6 +106,17 @@ class DanyaGPT:
 
     def _load_startup(self):
         threading.Thread(target=self._load_knowledge_background, daemon=True).start()
+        threading.Thread(target=self._periodic_knowledge_updates, daemon=True).start()
+
+    def _periodic_knowledge_updates(self):
+        """Обновляет общую базу знаний каждый час; личная память остаётся локальной."""
+        while True:
+            time.sleep(3600)
+            try:
+                knowledge = update_knowledge()
+                self.root.after(0, lambda data=knowledge: self._apply_loaded_knowledge(data))
+            except Exception as error:
+                print(f"Автообновление общей базы знаний не удалось: {error}")
 
     def _load_knowledge_background(self):
         try:
