@@ -515,6 +515,13 @@ const chatBox=document.getElementById("messages");
 restoreContext();
 loadKnowledge();
 if("serviceWorker" in navigator){
+  let refreshingAfterUpdate=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(!refreshingAfterUpdate&&navigator.serviceWorker.controller){
+      refreshingAfterUpdate=true;
+      window.location.reload();
+    }
+  });
   window.addEventListener("load",async()=>{
     try{
       const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
@@ -523,7 +530,7 @@ if("serviceWorker" in navigator){
         const worker=registration.installing;
         if(worker)worker.addEventListener("statechange",()=>{
           if(worker.state==="installed"&&navigator.serviceWorker.controller){
-            console.info("Danya GPT: обновление приложения установлено.");
+            console.info("Danya GPT: новая версия установлена, страница обновится автоматически.");
           }
         });
       });
