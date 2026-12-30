@@ -27,6 +27,7 @@ on:
       - "data/instruction_train.txt"
       - "data/expanded_dialogues_2000.txt"
       - "data/diverse_dialogues_103.txt"
+      - "data/quality_dialogues.txt"
       - "knowledge/**"
       - "prepare_corpus.py"
       - "build_knowledge_corpus.py"
@@ -63,7 +64,7 @@ jobs:
 
       - name: Prepare training corpus
         run: |
-          python prepare_corpus.py --input data/knowledge_dialogues.txt data/train.txt data/instruction_train.txt data/expanded_dialogues_2000.txt data/diverse_dialogues_103.txt --output-dir data/prepared --max-variants-per-answer 3
+          python prepare_corpus.py --input data/knowledge_dialogues.txt data/train.txt data/instruction_train.txt data/expanded_dialogues_2000.txt data/diverse_dialogues_103.txt data/quality_dialogues.txt --output-dir data/prepared --max-variants-per-answer 3
 
       - name: Download previous checkpoint when resuming
         if: ${{ inputs.resume_run_id != '' }}
