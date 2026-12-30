@@ -299,13 +299,13 @@ async function searchWebAnswer(query){
   const data=await response.json();return Object.values(data.query?.pages||{}).map(page=>({title:String(page.title||"").trim(),extract:String(page.extract||"").replace(/\s+/g," ").trim().slice(0,2200),url:String(page.fullurl||""),source:"Wikipedia ("+source.lang+")",domain:"wikipedia.org"})).filter(x=>x.title&&x.extract&&x.url.startsWith("https://"));
  })));
  const wiki=wikiAttempts.filter(x=>x.status==="fulfilled").flatMap(x=>x.value);
- let google=[];const googleQueries=isFortnite?queries.map(x=>x+" (site:fortnite.com OR site:epicgames.com OR site:fortnite.gg OR site:fortnite.fandom.com OR site:liquipedia.net/fortnite)"):queries;
+ let google=[];const expandedQueries=[...new Set([...queries,...(terms.length===1?[clean+" определение",clean+" примеры",clean+" значение"]:[clean+" объяснение",clean+" основные факты"])])].slice(0,4);const googleQueries=isFortnite?expandedQueries.map(x=>x+" (site:fortnite.com OR site:epicgames.com OR site:fortnite.gg OR site:fortnite.fandom.com OR site:liquipedia.net/fortnite)"):expandedQueries;
  const googleAttempts=await Promise.allSettled(googleQueries.map(async q=>{
   const response=await fetch("https://r.jina.ai/http://www.google.com/search?udm=14&q="+encodeURIComponent(q),{headers:{"Accept":"text/plain"}});if(!response.ok)throw Error("Google proxy HTTP "+response.status);return (await response.text()).slice(0,55000);
  }));
  const seenGoogle=new Set();
  for(const attempt of googleAttempts){if(attempt.status!=="fulfilled")continue;const lines=attempt.value.split(/\r?\n/);
-  for(let i=0;i<lines.length&&google.length<18;i++){const m=lines[i].match(/\[([^\]]{2,180})\]\((https?:\/\/[^)]+)\)/);if(!m)continue;
+  for(let i=0;i<lines.length&&google.length<30;i++){const m=lines[i].match(/\[([^\]]{2,180})\]\((https?:\/\/[^)]+)\)/);if(!m)continue;
    const title=m[1].trim(),url=m[2].trim();if(/google\.|googleusercontent|jina\.ai|accounts\.google/i.test(url)||seenGoogle.has(url)||!/^https?:\/\//i.test(url))continue;
    let domain="";try{domain=new URL(url).hostname.replace(/^www\./,"").toLowerCase()}catch(e){continue}
    if(isFortnite&&!/(^|\.)fortnite\.com$|(^|\.)epicgames\.com$|(^|\.)fortnite\.gg$|(^|\.)fortnite\.fandom\.com$|(^|\.)liquipedia\.net$/.test(domain))continue;
@@ -319,7 +319,7 @@ async function searchWebAnswer(query){
  const evidenceStop=new Set(["это","как","что","для","при","или","его","ее","они","она","оно","так","уже","может","можно","также","этот","эта","эти","который","которая","которые","быть","был","была","были","есть","the","and","for","with","from","that","this","are","was","were","have","has"]);
  const words=v=>(String(v||"").toLowerCase().replace(/ё/g,"е").match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(w=>!evidenceStop.has(w));
  const scoreText=v=>{const h=String(v||"").toLowerCase().replace(/ё/g,"е");return terms.reduce((n,t)=>n+(h.includes(t)?Math.min(5,1+t.length/3):0),0)};
- const prelim=unique.map(x=>{const exact=x.title.toLowerCase().replace(/ё/g,"е")===normalized;return {...x,exact,score:scoreText(x.title+" "+x.extract)+domainWeight(x.domain)+(exact?14:0)}}).sort((x,y)=>y.score-x.score).slice(0,7);
+ const prelim=unique.map(x=>{const exact=x.title.toLowerCase().replace(/ё/g,"е")===normalized;return {...x,exact,score:scoreText(x.title+" "+x.extract)+domainWeight(x.domain)+(exact?14:0)}}).sort((x,y)=>y.score-x.score).slice(0,12);
  const inspected=await Promise.allSettled(prelim.map(async item=>{try{
   const page=await fetch("https://r.jina.ai/https://"+item.url.replace(/^https?:\/\//i,""),{headers:{"Accept":"text/plain"}});if(!page.ok)return item;
   const body=(await page.text()).replace(/\r/g,"").slice(0,22000);
@@ -328,10 +328,10 @@ async function searchWebAnswer(query){
   item.pageText=body;item.score=scoreText(item.title+" "+item.extract+" "+body.slice(0,12000))+domainWeight(item.domain)+(item.exact?14:0);return item;
  }catch(e){return item}}));
  const ranked=inspected.filter(x=>x.status==="fulfilled").map(x=>x.value).sort((x,y)=>y.score-x.score);if(!ranked.length||ranked[0].score<=0)return null;
- const winner=ranked[0],supporting=ranked.slice(1).filter(x=>scoreText(x.title+" "+x.extract)>0).slice(0,4);
+ const winner=ranked[0],supporting=[],usedDomains=new Set([winner.domain]);for(const item of ranked.slice(1)){if(scoreText(item.title+" "+item.extract)<=0||usedDomains.has(item.domain))continue;supporting.push(item);usedDomains.add(item.domain);if(supporting.length>=5)break;}
  const winWords=new Set(words(winner.title+" "+winner.extract));
  const corroborating=supporting.filter(x=>{
-  const candidateText=x.title+" "+x.extract,ws=new Set(words(candidateText)),common=[...ws].filter(w=>winWords.has(w));
+  const candidateText=x.title+" "+x.extract+" "+String(x.pageText||"").slice(0,9000),ws=new Set(words(candidateText)),common=[...ws].filter(w=>winWords.has(w));
   const queryHits=terms.filter(t=>candidateText.toLowerCase().replace(/ё/g,"е").includes(t)).length;
   const overlap=common.length/Math.max(1,Math.min(ws.size,winWords.size));
   return queryHits>=Math.min(terms.length,1)&&common.length>=2&&overlap>=.12;
