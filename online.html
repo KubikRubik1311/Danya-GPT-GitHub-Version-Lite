@@ -316,7 +316,8 @@ async function searchWebAnswer(query){
  const unique=[],seenUrls=new Set();for(const item of [...wiki,...google])if(!seenUrls.has(item.url)){seenUrls.add(item.url);unique.push(item)}
  if(!unique.length)return null;
  const domainWeight=d=>isFortnite?(/(^|\.)epicgames\.com$|(^|\.)fortnite\.com$/.test(d)?8:(/(^|\.)fortnite\.gg$/.test(d)?6:(/(^|\.)fortnite\.fandom\.com$|(^|\.)liquipedia\.net$/.test(d)?4:0))):(d==="wikipedia.org"?3:0);
- const words=v=>String(v||"").toLowerCase().replace(/ё/g,"е").match(/[\p{L}\p{N}]{2,}/gu)||[];
+ const evidenceStop=new Set(["это","как","что","для","при","или","его","ее","они","она","оно","так","уже","может","можно","также","этот","эта","эти","который","которая","которые","быть","был","была","были","есть","the","and","for","with","from","that","this","are","was","were","have","has"]);
+ const words=v=>(String(v||"").toLowerCase().replace(/ё/g,"е").match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(w=>!evidenceStop.has(w));
  const scoreText=v=>{const h=String(v||"").toLowerCase().replace(/ё/g,"е");return terms.reduce((n,t)=>n+(h.includes(t)?Math.min(5,1+t.length/3):0),0)};
  const prelim=unique.map(x=>{const exact=x.title.toLowerCase().replace(/ё/g,"е")===normalized;return {...x,exact,score:scoreText(x.title+" "+x.extract)+domainWeight(x.domain)+(exact?14:0)}}).sort((x,y)=>y.score-x.score).slice(0,7);
  const inspected=await Promise.allSettled(prelim.map(async item=>{try{
@@ -328,8 +329,13 @@ async function searchWebAnswer(query){
  }catch(e){return item}}));
  const ranked=inspected.filter(x=>x.status==="fulfilled").map(x=>x.value).sort((x,y)=>y.score-x.score);if(!ranked.length||ranked[0].score<=0)return null;
  const winner=ranked[0],supporting=ranked.slice(1).filter(x=>scoreText(x.title+" "+x.extract)>0).slice(0,4);
- const winWords=new Set(words(winner.extract).filter(w=>w.length>=4));
- const corroborating=supporting.filter(x=>{const ws=words(x.extract).filter(w=>w.length>=4);const common=ws.filter(w=>winWords.has(w)).length;return common>=Math.min(3,Math.max(1,Math.ceil(ws.length*.1)))});
+ const winWords=new Set(words(winner.title+" "+winner.extract));
+ const corroborating=supporting.filter(x=>{
+  const candidateText=x.title+" "+x.extract,ws=new Set(words(candidateText)),common=[...ws].filter(w=>winWords.has(w));
+  const queryHits=terms.filter(t=>candidateText.toLowerCase().replace(/ё/g,"е").includes(t)).length;
+  const overlap=common.length/Math.max(1,Math.min(ws.size,winWords.size));
+  return queryHits>=Math.min(terms.length,1)&&common.length>=2&&overlap>=.12;
+ });
  const evidence=[winner,...corroborating],sentences=[];
  for(const item of evidence)for(const raw of String(item.extract||"").split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z0-9])/)){
   const text=raw.replace(/\s+/g," ").trim(),score=scoreText(text);
